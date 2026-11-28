@@ -1,50 +1,72 @@
 # campustown-home-sales-site
 
+A static data page that answers one question: what did homes actually sell for in each
+college town in this dataset? It is built from the College-town home sales dataset and
+published with GitHub Pages.
 
-This repository is your starting point for the Home Sales case. It already holds the dataset, its description sheet, project instructions for your AI coding agent, and outlines of the README and agent log that the case asks for.
-
-1. **Turn on GitHub Pages.** In this repository, open **Settings**, then **Pages**. Under "Build and deployment," set **Source** to **GitHub Actions**. GitHub may suggest workflows to add. Skip them: this repository already has one, `.github/workflows/pages.yml`.
-2. **Publish for the first time.** Open the **Actions** tab, choose **Publish site to GitHub Pages** in the sidebar, click **Run workflow**, then click **Run workflow** again to confirm. If the tab already shows a failed run from when you created the repository, that's expected: Pages wasn't turned on yet. When the new run shows a green check, your site is at `https://your-username.github.io/your-repo-name/`. It shows a placeholder page until you replace `index.html`.
-
-    From then on, every push to the main branch publishes the site within a few minutes. If the live site doesn't show a change, open the **Actions** tab. A red X means the publish failed, and the run's log says why.
-3. **Open the repository in your AI coding agent.** Its project instructions are in `AGENTS.md`. If your agent reads its instructions from a file with a different name, check its documentation and copy `AGENTS.md` to that name. Add to the instructions as you learn what your agent needs.
-4. **Read `docs/data_description_sheet.md`** before you ask the agent for any analysis.
-5. **Build in small steps,** as the setup guide describes. Add an entry to `AGENT_LOG.md` each time you work with the agent.
-6. **Fill in every section below** before you submit.
-
-| Path | What it is |
-|---|---|
-| `index.html` | A placeholder page. Replace it with your site. |
-| `data/college_town_home_sales.csv` | The dataset, version 1.0: 35,442 rows. Your site reads this file. |
-| `data/college_town_home_sales.xlsx`, `.sqlite`, `.duckdb`, `.parquet` | The same data in Excel, SQLite, DuckDB and Parquet formats, with identical values |
-| `docs/data_description_sheet.md` | What every column means, and five problems in the data |
-| `AGENTS.md` | Project instructions for your AI coding agent |
-| `AGENT_LOG.md` | Your agent log |
-| `scripts/` | Scripts that make smaller data files for the site |
-| `.github/workflows/pages.yml` | Publishes the site to GitHub Pages each time you push to main. It publishes your files as they are. If you switch to a framework that needs a build step, have your agent update it. |
-
-Don't edit any of the five dataset files. Your site needs only the CSV file. The other formats make it easier to check numbers a second way, for example with a pivot table in Excel or a SQL query on the SQLite file. In SQLite and DuckDB, the table is named `home_sales`.
+**Live site:** https://murphyzz6.github.io/campustown-home-sales-site/
 
 ## What this site is for
 
-_Replace this line with your site's question and audience, or a short description of the site._
+For someone comparing college towns - a buyer, a parent, or a student moving for a degree -
+a single average sale price hides more than it shows. This page shows the median sale price
+in each of the 18 cities in the dataset, ranked highest to lowest, so the cities can be
+compared at a glance, and repeats the same 18 numbers as a table for reading exact values.
 
-## Live site
+## How the numbers are defined
 
-https://your-username.github.io/your-repo-name/
+- **Qualifying sale:** a row in `data/college_town_home_sales.csv` whose `sale_price` is at
+  least $10,000. This drops 40 sales (four of them under $1,000, one at $0), leaving 35,402
+  of the 35,442 rows. The rule is stated on the page itself.
+- **Median sale price:** the middle value of the qualifying sale prices in a city. When a
+  city has an even number of qualifying sales, the median is the mean of the two middle
+  values, which is why one city (Pittsboro, NC) has a median of 876,985.5 before the page
+  rounds it for display.
+- **Ranking:** cities are ordered by that median, highest first.
+
+Every figure is computed in the browser from the CSV at load time. None of them is typed in
+by hand.
 
 ## Data notes
 
-_Replace this line. Say which rows you left out and why, and how each figure on the site is defined. "Five things that will bite you" in the description sheet lists the problems to cover._
+The dataset has five known problems. This is what the page does about each one.
 
-## Tools we used
+1. **Prices that are impossible.** Only the low tail is trimmed, by the $10,000 rule above.
+   The high tail is kept: 31 sales are over $5,000,000, up to $81,510,000. That is why the
+   page shows medians rather than means - a median is not moved by them, while an average of
+   the same rows would be meaningless.
+2. **Days on market.** Not used. The page does not show days on market, so the missing
+   `list_date` and `contract_date` values do not affect it.
+3. **The street address is not unique.** Not used. Nothing here is grouped or deduplicated by
+   address, so the 66 rows that share 16 addresses change nothing on this page.
+4. **`home_type` is unreliable.** Not used.
+5. **Impossible values in other columns** (0 sq ft living area, a home reporting 60 bathrooms,
+   a $1,000,000,000 annual tax bill). Not used. The page reads only `city`, `state` and
+   `sale_price`.
 
-_Replace this line with your AI coding agent or agents, and any libraries and other tools you used._
+## What is in this repository
+
+| Path | What it is |
+|---|---|
+| `index.html` | The page: layout, styles and footnotes. |
+| `site.js` | Reads the CSV, applies the price rule, computes the medians, draws the chart and the table. |
+| `data/college_town_home_sales.csv` | The dataset, version 1.0: 35,442 rows. The only file the page reads. |
+| `data/*.xlsx`, `.sqlite`, `.duckdb`, `.parquet` | The same data in other formats, for checking a figure a second way. In SQLite and DuckDB the table is `home_sales`. |
+| `docs/data_description_sheet.md` | What every column means, and the five problems listed above. |
+| `AGENTS.md` | Project instructions for the AI coding agent. |
+| `AGENT_LOG.md` | Log of the sessions with the agent. |
+| `.github/workflows/pages.yml` | Publishes the repository to GitHub Pages on every push to `main`. |
+
+The five dataset files are not edited. Any file made from them is saved under a new name.
+
+## Tools used
+
+- DeepSeek Harness running an AI coding agent, which read the repository, wrote `index.html`
+  and `site.js`, and opened the pull request. The prompts are recorded in `AGENT_LOG.md`.
+- Plain HTML, CSS and JavaScript. No framework, no library, no build step.
+- GitHub Pages, published by this repository's own workflow.
 
 ## Citation
 
-College-town home sales dataset, version 1.0 (2026). University of Illinois-Deloitte Foundation Center for Business Emerging Technologies. Data collected March 2026.
-
-## Who did what
-
-_For teams: replace this line with each member's name and what they did. If you worked alone, delete this section._
+College-town home sales dataset, version 1.0 (2026). University of Illinois-Deloitte
+Foundation Center for Business Emerging Technologies. Data collected March 2026.
