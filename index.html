@@ -3,6 +3,21 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script>
+    /* Apply the saved theme before the page paints, so there is no flash of the wrong colours. */
+    (function () {
+      var choice = 'light';
+      try {
+        var saved = localStorage.getItem('theme');
+        if (saved === 'dark' || saved === 'light') {
+          choice = saved;
+        } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+          choice = 'dark';
+        }
+      } catch (e) { /* storage can be blocked; light is a safe default */ }
+      document.documentElement.setAttribute('data-theme', choice);
+    })();
+  </script>
   <title>College-town home sales: two questions</title>
   <link rel="icon" href="data:,">
   <style>
@@ -19,6 +34,20 @@
       --accent-bg: #fdf7e9;
       --bg: #ffffff;
     }
+
+    /* Dark mode. Same variable names, different values, so the charts follow automatically. */
+    html[data-theme="dark"] {
+      color-scheme: dark;
+      --ink: #e9f0ef;
+      --muted: #9db0ad;
+      --line: #26332f;
+      --panel: #16211f;
+      --bar: #6fc0b1;
+      --mean-bar: #e3aa63;
+      --accent: #d9a441;
+      --accent-bg: #221b10;
+      --bg: #0f1716;
+    }
     * { box-sizing: border-box; }
     body {
       margin: 0;
@@ -31,6 +60,20 @@
     h1 { font-size: clamp(1.6rem, 3.4vw, 2.3rem); line-height: 1.2; margin: 0 0 1rem; letter-spacing: -0.015em; }
     h2 { font-size: 1.3rem; line-height: 1.3; margin: 0 0 0.35rem; letter-spacing: -0.01em; }
     h3 { font-size: 1rem; margin: 2rem 0 0.75rem; }
+    .topbar { display: flex; justify-content: flex-end; margin: 0 0 1rem; }
+    .theme-toggle {
+      font: inherit;
+      font-size: 0.85rem;
+      line-height: 1.2;
+      padding: 0.45rem 0.8rem;
+      border: 1px solid var(--line);
+      border-radius: 0.45rem;
+      background: var(--panel);
+      color: var(--ink);
+      cursor: pointer;
+    }
+    .theme-toggle:hover { border-color: var(--muted); }
+    .theme-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     p { margin: 0 0 0.9rem; }
     .lede { color: var(--muted); max-width: 48rem; }
 
@@ -87,6 +130,10 @@
 </head>
 <body>
   <main>
+    <div class="topbar">
+      <button id="theme-toggle" class="theme-toggle" type="button" aria-pressed="false">Switch to dark mode</button>
+    </div>
+
     <h1>College-town home sales: two questions</h1>
     <p class="lede">
       This report answers two questions about the college-town home sales dataset. Every number on
