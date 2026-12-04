@@ -87,6 +87,17 @@
     if (Math.abs(v) < 0.5) return 'no change';
     return (v > 0 ? '+' : '-') + '$' + Math.round(Math.abs(v)).toLocaleString('en-US');
   }
+  /* 1 = yes, 0 = no, blank = unknown. A blank is never read as "no". */
+  function flagOf(raw) {
+    var t = (raw == null ? '' : String(raw)).trim();
+    if (t === '1') return 'yes';
+    if (t === '0') return 'no';
+    return 'unknown';
+  }
+  function numOf(raw) {
+    var t = (raw == null ? '' : String(raw)).trim();
+    return t === '' ? NaN : Number(t);
+  }
 
   /* ---------------- dataset ---------------- */
 
@@ -100,12 +111,17 @@
       city: h.indexOf('city'), state: h.indexOf('state'), uni: h.indexOf('university'),
       price: h.indexOf('sale_price'), beds: h.indexOf('beds'), miles: h.indexOf('miles_to_campus'),
       list: h.indexOf('list_date'), contract: h.indexOf('contract_date'),
-      sale: h.indexOf('sale_date'), tax: h.indexOf('tax_annual_amount')
+      sale: h.indexOf('sale_date'), tax: h.indexOf('tax_annual_amount'),
+      sqft: h.indexOf('living_area_sqft'), lat: h.indexOf('latitude'), lon: h.indexOf('longitude'),
+      built: h.indexOf('year_built'),
+      garage: h.indexOf('has_garage'), basement: h.indexOf('has_basement'), fireplace: h.indexOf('has_fireplace')
     };
     if (at.city < 0 || at.price < 0) throw new Error('Unexpected dataset columns.');
 
     var data = { total: 0, skipped: 0, below: 0, above: 0, valid: 0, rows: [] };
     var places = {}, unis = {}, years = {}, beds = {};
+    var sqftLo = Infinity, sqftHi = 0;
+    var builtLo = Infinity, builtHi = 0;
 
     for (var r = 1; r < rows.length; r++) {
       var row = rows[r];
@@ -142,8 +158,20 @@
       data.rows.push({
         place: place, uni: uni, price: price, beds: bedNum, miles: miles,
         dom: (listD != null && contractD != null) ? contractD - listD : NaN,
-        tax: tax, year: year, month: month
+        tax: tax, year: year, month: month,
+        sqft: at.sqft >= 0 ? numOf(row[at.sqft]) : NaN,
+        lat: at.lat >= 0 ? numOf(row[at.lat]) : NaN,
+        lon: at.lon >= 0 ? numOf(row[at.lon]) : NaN,
+        yearBuilt: at.built >= 0 ? numOf(row[at.built]) : NaN,
+        garage: flagOf(at.garage >= 0 ? row[at.garage] : ''),
+        basement: flagOf(at.basement >= 0 ? row[at.basement] : ''),
+        fireplace: flagOf(at.fireplace >= 0 ? row[at.fireplace] : '')
       });
+
+      var sq = at.sqft >= 0 ? numOf(row[at.sqft]) : NaN;
+      if (!isNaN(sq)) { if (sq < sqftLo) sqftLo = sq; if (sq > sqftHi) sqftHi = sq; }
+      var yb = at.built >= 0 ? numOf(row[at.built]) : NaN;
+      if (!isNaN(yb)) { if (yb < builtLo) builtLo = yb; if (yb > builtHi) builtHi = yb; }
 
       places[place] = 1;
       if (uni) unis[uni] = 1;
@@ -155,6 +183,31 @@
     data.unis = Object.keys(unis).sort();
     data.years = Object.keys(years).map(Number).sort(byAsc);
     data.bedValues = Object.keys(beds).map(Number).sort(byAsc);
+    data.sqftBounds = {
+      min: isFinite(sqftLo) ? Math.floor(sqftLo / 50) * 50 : 0,
+      max: sqftHi > 0 ? Math.ceil(sqftHi / 50) * 50 : 1000
+    };
+    data.yearBounds = {
+      min: isFinite(builtLo) ? Math.floor(builtLo) : 1900,
+      max: builtHi > 0 ? Math.ceil(builtHi) : 2026
+    };
+
+    /* Each city's map position is the median latitude and longitude of its sales. */
+    var coords = new Map();
+    data.rows.forEach(function (r) {
+      if (isNaN(r.lat) || isNaN(r.lon)) return;
+      var c = coords.get(r.place);
+      if (!c) { c = { lat: [], lon: [] }; coords.set(r.place, c); }
+      c.lat.push(r.lat);
+      c.lon.push(r.lon);
+    });
+    data.cityPoints = [];
+    coords.forEach(function (c, place) {
+      c.lat.sort(byAsc); c.lon.sort(byAsc);
+      data.cityPoints.push({ place: place, lat: medianSorted(c.lat), lon: medianSorted(c.lon) });
+    });
+    data.cityPoints.sort(function (a, b) { return a.place < b.place ? -1 : 1; });
+
     return data;
   }
 
@@ -1118,6 +1171,445 @@
       { isTop: function () { return false; } });
   };
 
+  /* ---------------- Explore: filters, map, comparison, sortable table ---------------- */
+
+  var EXPLORE = {
+    filters: {
+      area: '', city: '', year: '', beds: '',
+      pmin: null, pmax: null, ybmin: null, ybmax: null,
+      garage: 'any', basement: 'any', fireplace: 'any'
+    },
+    ybActive: false,
+    cmpA: '',
+    cmpB: '',
+    sortKey: 'medianPrice',
+    sortDir: 'desc'
+  };
+
+  function exploreMatches(r, f, ybActive) {
+    if (!isValid(r)) return false;
+    if (f.area && r.uni !== f.area) return false;
+    if (f.city && r.place !== f.city) return false;
+    if (f.year !== '' && r.year !== Number(f.year)) return false;
+    if (f.beds !== '' && r.beds !== Number(f.beds)) return false;
+    if (f.pmin != null && r.price < f.pmin) return false;
+    if (f.pmax != null && r.price > f.pmax) return false;
+    if (ybActive) {
+      if (f.ybmin != null && !(r.yearBuilt >= f.ybmin)) return false;
+      if (f.ybmax != null && !(r.yearBuilt <= f.ybmax)) return false;
+    }
+    if (f.garage !== 'any' && r.garage !== f.garage) return false;
+    if (f.basement !== 'any' && r.basement !== f.basement) return false;
+    if (f.fireplace !== 'any' && r.fireplace !== f.fireplace) return false;
+    return true;
+  }
+
+  function computeExplore(data, f, ybActive) {
+    var matched = [];
+    data.rows.forEach(function (r) { if (exploreMatches(r, f, ybActive)) matched.push(r); });
+
+    var byCity = new Map();
+    matched.forEach(function (r) {
+      var g = byCity.get(r.place);
+      if (!g) { g = { place: r.place, uni: r.uni, prices: [], doms: [], miles: [], sqfts: [] }; byCity.set(r.place, g); }
+      g.prices.push(r.price);
+      if (!isNaN(r.dom)) g.doms.push(r.dom);
+      if (!isNaN(r.miles)) g.miles.push(r.miles);
+      if (r.sqft > 0) g.sqfts.push(r.sqft);
+    });
+
+    var rows = [];
+    byCity.forEach(function (g) {
+      g.prices.sort(byAsc); g.doms.sort(byAsc); g.miles.sort(byAsc); g.sqfts.sort(byAsc);
+      rows.push({
+        place: g.place, uni: g.uni, count: g.prices.length,
+        medianPrice: medianSorted(g.prices),
+        medianDom: g.doms.length ? medianSorted(g.doms) : NaN,
+        medianMiles: g.miles.length ? medianSorted(g.miles) : NaN,
+        medianSqft: g.sqfts.length ? medianSorted(g.sqfts) : NaN
+      });
+    });
+
+    var prices = matched.map(function (r) { return r.price; }).sort(byAsc);
+    var doms = matched.filter(function (r) { return !isNaN(r.dom); }).map(function (r) { return r.dom; }).sort(byAsc);
+    var miles = matched.filter(function (r) { return !isNaN(r.miles); }).map(function (r) { return r.miles; }).sort(byAsc);
+
+    return {
+      total: matched.length,
+      cityCount: rows.length,
+      medianPrice: prices.length ? medianSorted(prices) : NaN,
+      medianDom: doms.length ? medianSorted(doms) : NaN,
+      medianMiles: miles.length ? medianSorted(miles) : NaN,
+      rows: rows
+    };
+  }
+
+  function readFilters() {
+    var f = EXPLORE.filters;
+    var g = function (id) { var n = document.getElementById(id); return n ? n.value : ''; };
+    f.area = g('f-area');
+    f.city = g('f-city');
+    f.year = g('f-year');
+    f.beds = g('f-beds');
+    f.garage = g('f-garage') || 'any';
+    f.basement = g('f-basement') || 'any';
+    f.fireplace = g('f-fireplace') || 'any';
+    var pmin = g('f-pmin'), pmax = g('f-pmax');
+    f.pmin = pmin === '' ? null : Number(pmin);
+    f.pmax = pmax === '' ? null : Number(pmax);
+    var ybmin = g('f-ybmin'), ybmax = g('f-ybmax');
+    f.ybmin = ybmin === '' ? null : Number(ybmin);
+    f.ybmax = ybmax === '' ? null : Number(ybmax);
+    var b = DATA.yearBounds;
+    EXPLORE.ybActive = (f.ybmin != null && f.ybmin > b.min) || (f.ybmax != null && f.ybmax < b.max);
+    var out = document.getElementById('f-yb-out');
+    if (out) out.textContent = (f.ybmin == null ? b.min : f.ybmin) + ' to ' + (f.ybmax == null ? b.max : f.ybmax);
+    return f;
+  }
+
+  function syncURL(f) {
+    var parts = [];
+    function add(k, v) {
+      if (v === '' || v == null || v === 'any') return;
+      parts.push(k + '=' + encodeURIComponent(v));
+    }
+    add('area', f.area); add('city', f.city); add('year', f.year); add('beds', f.beds);
+    add('pmin', f.pmin); add('pmax', f.pmax);
+    var b = DATA.yearBounds;
+    if (f.ybmin != null && f.ybmin > b.min) add('ybmin', f.ybmin);
+    if (f.ybmax != null && f.ybmax < b.max) add('ybmax', f.ybmax);
+    add('garage', f.garage); add('basement', f.basement); add('fireplace', f.fireplace);
+    add('cmpA', EXPLORE.cmpA); add('cmpB', EXPLORE.cmpB);
+    var url = location.pathname + (parts.length ? '?' + parts.join('&') : '');
+    try { history.replaceState(null, '', url); } catch (e) { /* sandboxed or file URL */ }
+  }
+
+  function renderKeynums(res) {
+    var host = document.getElementById('keynums');
+    if (!host) return;
+    clear(host);
+    var items = [
+      ['Qualifying sales', formatInt(res.total)],
+      ['Median sale price', res.total ? formatMoney(res.medianPrice) : 'no sale'],
+      ['Median days on market', !isNaN(res.medianDom) ? formatDays(res.medianDom) : 'n/a'],
+      ['Median miles to campus', !isNaN(res.medianMiles) ? formatMiles(res.medianMiles) : 'n/a'],
+      ['Cities with a sale', formatInt(res.cityCount)]
+    ];
+    items.forEach(function (it) {
+      var d = el('div');
+      d.appendChild(el('span', null, it[0]));
+      d.appendChild(el('strong', null, it[1]));
+      host.appendChild(d);
+    });
+  }
+
+  function renderMap(data, f) {
+    var host = document.getElementById('map');
+    if (!host) return;
+    clear(host);
+    var pts = data.cityPoints;
+    if (!pts.length) return;
+
+    var lats = pts.map(function (p) { return p.lat; });
+    var lons = pts.map(function (p) { return p.lon; });
+    var minLat = Math.min.apply(null, lats), maxLat = Math.max.apply(null, lats);
+    var minLon = Math.min.apply(null, lons), maxLon = Math.max.apply(null, lons);
+    var padLat = (maxLat - minLat) * 0.12 || 0.5;
+    var padLon = (maxLon - minLon) * 0.12 || 0.5;
+    var W = 760, H = 420, pad = 34;
+    function X(lon) { return pad + ((lon - (minLon - padLon)) / ((maxLon + padLon) - (minLon - padLon))) * (W - pad * 2); }
+    function Y(lat) { return H - pad - ((lat - (minLat - padLat)) / ((maxLat + padLat) - (minLat - padLat))) * (H - pad * 2); }
+
+    var svg = svgEl('svg', {
+      viewBox: '0 0 ' + W + ' ' + H, class: 'chart', role: 'img',
+      'aria-label': 'Map of the eighteen city locations, placed at the median latitude and longitude of their sales'
+    });
+    svg.appendChild(svgEl('rect', { x: 1, y: 1, width: W - 2, height: H - 2, rx: 6, class: 'frame' }));
+
+    [0.25, 0.5, 0.75].forEach(function (k) {
+      svg.appendChild(svgEl('line', { x1: pad + (W - pad * 2) * k, y1: pad, x2: pad + (W - pad * 2) * k, y2: H - pad, class: 'grid' }));
+      svg.appendChild(svgEl('line', { x1: pad, y1: pad + (H - pad * 2) * k, x2: W - pad, y2: pad + (H - pad * 2) * k, class: 'grid' }));
+    });
+
+    var placed = [];
+    pts.forEach(function (p) {
+      var on = f.city === p.place;
+      var cx = X(p.lon), cy = Y(p.lat);
+      var lx = cx + 9;
+      var boxW = p.place.length * 4.9 + 4, boxH = 11;
+      var offsets = [0, 12, -12, 24, -24, 36, -36, 48, -48, 60, -60, 72];
+      var ly = cy + 3;
+      for (var k = 0; k < offsets.length; k++) {
+        var cand = cy + 3 + offsets[k];
+        var box = { x: lx, y: cand - 9, w: boxW, h: boxH };
+        var hit = false;
+        for (var j = 0; j < placed.length; j++) {
+          var b = placed[j];
+          if (!(box.x > b.x + b.w || box.x + box.w < b.x || box.y > b.y + b.h || box.y + box.h < b.y)) { hit = true; break; }
+        }
+        if (!hit) { ly = cand; placed.push(box); break; }
+      }
+
+      var g = svgEl('g', { class: 'city-dot' + (on ? ' is-on' : ''), role: 'button', tabindex: '0',
+        'aria-pressed': on ? 'true' : 'false', 'aria-label': p.place + (on ? ', selected' : '') });
+      if (Math.abs(ly - (cy + 3)) > 0.5) {
+        g.appendChild(svgEl('line', { x1: cx + 5, y1: cy, x2: lx - 2, y2: ly - 3,
+          stroke: 'var(--muted)', 'stroke-width': 0.9, opacity: 0.75 }));
+      }
+      g.appendChild(svgEl('circle', { cx: cx, cy: cy, r: 6 }));
+      g.appendChild(svgEl('text', { x: lx, y: ly }, p.place));
+      g.addEventListener('click', function () { toggleCity(p.place); });
+      g.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleCity(p.place); }
+      });
+      svg.appendChild(g);
+    });
+
+    host.appendChild(svg);
+    host.appendChild(el('p', 'caption', 'West to east runs left to right, south to north bottom to top. Select a dot to filter this section to that city, and select it again to clear.'));
+  }
+
+  function toggleCity(place) {
+    EXPLORE.filters.city = EXPLORE.filters.city === place ? '' : place;
+    var sel = document.getElementById('f-city');
+    if (sel) sel.value = EXPLORE.filters.city;
+    renderExplore();
+  }
+
+  function renderCompare(data, f) {
+    var host = document.getElementById('cmp-out');
+    if (!host) return;
+    clear(host);
+    var a = EXPLORE.cmpA, b = EXPLORE.cmpB;
+    if (!a || !b) { host.appendChild(el('p', 'rule', 'Pick two cities to compare.')); return; }
+
+    var ff = {
+      area: '', city: '', year: f.year, beds: f.beds, pmin: f.pmin, pmax: f.pmax,
+      ybmin: f.ybmin, ybmax: f.ybmax, garage: f.garage, basement: f.basement, fireplace: f.fireplace
+    };
+    var res = computeExplore(data, ff, EXPLORE.ybActive);
+    var ra = null, rb = null;
+    res.rows.forEach(function (r) { if (r.place === a) ra = r; if (r.place === b) rb = r; });
+
+    var wrap = el('div', 'cmp');
+    [[a, ra], [b, rb]].forEach(function (pair) {
+      var card = el('div', 'cmp-card');
+      card.appendChild(el('h4', null, pair[0]));
+      var dl = el('dl');
+      function line(label, value) {
+        dl.appendChild(el('dt', null, label));
+        dl.appendChild(el('dd', null, value));
+      }
+      if (pair[1]) {
+        line('Sales', formatInt(pair[1].count));
+        line('Median sale price', formatMoney(pair[1].medianPrice));
+        line('Median days on market', isNaN(pair[1].medianDom) ? 'n/a' : formatDays(pair[1].medianDom));
+      } else {
+        line('Sales', '0');
+        line('Median sale price', 'no sale');
+        line('Median days on market', 'n/a');
+      }
+      card.appendChild(dl);
+      wrap.appendChild(card);
+    });
+    host.appendChild(wrap);
+
+    if (ra && rb) {
+      var dp = ra.medianPrice - rb.medianPrice;
+      var ds = ra.count - rb.count;
+      host.appendChild(el('div', 'cmp-diff',
+        ra.place + ' is ' + formatMoney(Math.abs(dp)) + (dp >= 0 ? ' above ' : ' below ') + rb.place +
+        ', and has ' + formatInt(Math.abs(ds)) + (ds >= 0 ? ' more' : ' fewer') + ' sales.'));
+    }
+  }
+
+  function renderExploreTable(res) {
+    var host = document.getElementById('explore-table');
+    if (!host) return;
+    clear(host);
+    if (!res.rows.length) {
+      noData(host, 'No sale matches these filters. Clear a filter to see results.');
+      return;
+    }
+
+    var cols = [
+      { key: 'place', label: 'City', num: false, fmt: function (v) { return v; } },
+      { key: 'uni', label: 'Campus area', num: false, fmt: function (v) { return v; } },
+      { key: 'count', label: 'Sales', num: true, fmt: formatInt },
+      { key: 'medianPrice', label: 'Median price', num: true, fmt: function (v) { return isNaN(v) ? 'n/a' : formatMoney(v); } },
+      { key: 'medianDom', label: 'Median days', num: true, fmt: function (v) { return isNaN(v) ? 'n/a' : formatDays(v); } },
+      { key: 'medianMiles', label: 'Median miles', num: true, fmt: function (v) { return isNaN(v) ? 'n/a' : formatMiles(v); } }
+    ];
+
+    var rows = res.rows.slice().sort(function (x, y) {
+      var k = EXPLORE.sortKey, dir = EXPLORE.sortDir === 'asc' ? 1 : -1;
+      var a = x[k], b = y[k];
+      var cmp;
+      if (typeof a === 'string') cmp = a < b ? -1 : a > b ? 1 : 0;
+      else {
+        var an = isNaN(a) ? -Infinity : a, bn = isNaN(b) ? -Infinity : b;
+        cmp = an === bn ? 0 : (an < bn ? -1 : 1);
+      }
+      return cmp * dir || (x.place < y.place ? -1 : 1);
+    });
+
+    var wrap = el('div', 'table-wrap');
+    var t = el('table');
+    t.appendChild(el('caption', null, 'Every city matching the filters, ' + formatInt(rows.length) + ' of them'));
+    var thead = el('thead'), trh = el('tr');
+    cols.forEach(function (c) {
+      var th = el('th', (c.num ? 'num ' : '') + 'sortable', c.label);
+      th.setAttribute('scope', 'col');
+      th.setAttribute('title', 'Sort by ' + c.label);
+      if (c.key === EXPLORE.sortKey) th.setAttribute('aria-sort', EXPLORE.sortDir === 'asc' ? 'ascending' : 'descending');
+      th.addEventListener('click', function () {
+        if (EXPLORE.sortKey === c.key) EXPLORE.sortDir = EXPLORE.sortDir === 'asc' ? 'desc' : 'asc';
+        else { EXPLORE.sortKey = c.key; EXPLORE.sortDir = c.num ? 'desc' : 'asc'; }
+        renderExploreTable(res);
+      });
+      trh.appendChild(th);
+    });
+    thead.appendChild(trh);
+    t.appendChild(thead);
+
+    var tbody = el('tbody');
+    rows.forEach(function (r) {
+      var tr = el('tr');
+      cols.forEach(function (c) { tr.appendChild(el('td', c.num ? 'num' : null, c.fmt(r[c.key]))); });
+      tbody.appendChild(tr);
+    });
+    t.appendChild(tbody);
+    wrap.appendChild(t);
+    host.appendChild(wrap);
+  }
+
+  function renderExplore() {
+    if (!DATA) return;
+    var f = readFilters();
+    syncURL(f);
+    var res = computeExplore(DATA, f, EXPLORE.ybActive);
+    renderKeynums(res);
+    renderMap(DATA, f);
+    renderCompare(DATA, f);
+    renderExploreTable(res);
+  }
+
+  function setupExplore(data) {
+    var b = data.yearBounds;
+
+    fillSelect(document.getElementById('f-area'), [''].concat(data.unis),
+      function (u) { return u === '' ? 'All campus areas' : u; }, '');
+    fillSelect(document.getElementById('f-city'), [''].concat(data.places),
+      function (p) { return p === '' ? 'All cities' : p; }, '');
+    fillSelect(document.getElementById('f-year'), [''].concat(data.years),
+      function (y) { return y === '' ? 'All years' : String(y); }, '');
+    fillSelect(document.getElementById('f-beds'), [''].concat(data.bedValues.filter(function (x) { return x >= 1 && x <= 8; })),
+      function (v) { return v === '' ? 'All bedrooms' : v + ' bedrooms'; }, '');
+    ['f-garage', 'f-basement', 'f-fireplace'].forEach(function (id) {
+      fillSelect(document.getElementById(id), ['any', 'yes', 'no', 'unknown'], function (v) {
+        return v === 'any' ? 'Any' : v.charAt(0).toUpperCase() + v.slice(1);
+      }, 'any');
+    });
+
+    var ybMinR = document.getElementById('f-ybmin-range'), ybMaxR = document.getElementById('f-ybmax-range');
+    var ybMinN = document.getElementById('f-ybmin'), ybMaxN = document.getElementById('f-ybmax');
+    [ybMinR, ybMaxR, ybMinN, ybMaxN].forEach(function (n) { n.min = b.min; n.max = b.max; });
+    ybMinR.value = b.min; ybMaxR.value = b.max; ybMinN.value = b.min; ybMaxN.value = b.max;
+
+    var ranked = q1(data).items;
+    var a = ranked.length ? ranked[0].place : data.places[0];
+    var z = ranked.length ? ranked[ranked.length - 1].place : data.places[data.places.length - 1];
+    fillSelect(document.getElementById('cmp-a'), data.places, null, a);
+    fillSelect(document.getElementById('cmp-b'), data.places, null, z);
+    EXPLORE.cmpA = a;
+    EXPLORE.cmpB = z;
+
+    applyURL();
+
+    ['f-area', 'f-city', 'f-year', 'f-beds', 'f-garage', 'f-basement', 'f-fireplace'].forEach(function (id) {
+      document.getElementById(id).addEventListener('change', function () { renderExplore(); });
+    });
+    ['f-pmin', 'f-pmax'].forEach(function (id) {
+      document.getElementById(id).addEventListener('input', function () { renderExplore(); });
+    });
+    ['cmp-a', 'cmp-b'].forEach(function (id) {
+      document.getElementById(id).addEventListener('change', function () {
+        EXPLORE.cmpA = document.getElementById('cmp-a').value;
+        EXPLORE.cmpB = document.getElementById('cmp-b').value;
+        renderExplore();
+      });
+    });
+
+    function clampYear(numberNode, rangeNode) {
+      var v = Number(numberNode.value);
+      if (isNaN(v)) return;
+      v = Math.max(b.min, Math.min(v, b.max));
+      rangeNode.value = v;
+      return v;
+    }
+    ybMinR.addEventListener('input', function () {
+      var v = Math.min(Number(ybMinR.value), Number(ybMaxR.value));
+      ybMinR.value = v; ybMinN.value = v; renderExplore();
+    });
+    ybMaxR.addEventListener('input', function () {
+      var v = Math.max(Number(ybMaxR.value), Number(ybMinR.value));
+      ybMaxR.value = v; ybMaxN.value = v; renderExplore();
+    });
+    ybMinN.addEventListener('input', function () {
+      var v = clampYear(ybMinN, ybMinR);
+      if (v != null && v > Number(ybMaxN.value)) { ybMaxN.value = v; ybMaxR.value = v; }
+      renderExplore();
+    });
+    ybMaxN.addEventListener('input', function () {
+      var v = clampYear(ybMaxN, ybMaxR);
+      if (v != null && v < Number(ybMinN.value)) { ybMinN.value = v; ybMinR.value = v; }
+      renderExplore();
+    });
+    ybMinN.addEventListener('change', function () {
+      var v = clampYear(ybMinN, ybMinR);
+      if (v != null) ybMinN.value = v;
+      renderExplore();
+    });
+    ybMaxN.addEventListener('change', function () {
+      var v = clampYear(ybMaxN, ybMaxR);
+      if (v != null) ybMaxN.value = v;
+      renderExplore();
+    });
+
+    renderExplore();
+  }
+
+  function applyURL() {
+    var params = new URLSearchParams(location.search);
+    if (!params.toString()) return;
+    function assign(selectId, key) {
+      if (!params.has(key)) return;
+      var node = document.getElementById(selectId);
+      if (node) node.value = params.get(key);
+    }
+    assign('f-area', 'area');
+    assign('f-city', 'city');
+    assign('f-year', 'year');
+    assign('f-beds', 'beds');
+    assign('f-garage', 'garage');
+    assign('f-basement', 'basement');
+    assign('f-fireplace', 'fireplace');
+    assign('cmp-a', 'cmpA');
+    assign('cmp-b', 'cmpB');
+
+    var pmin = document.getElementById('f-pmin'), pmax = document.getElementById('f-pmax');
+    if (params.has('pmin')) pmin.value = params.get('pmin');
+    if (params.has('pmax')) pmax.value = params.get('pmax');
+
+    var ybMinR = document.getElementById('f-ybmin-range'), ybMaxR = document.getElementById('f-ybmax-range');
+    var ybMinN = document.getElementById('f-ybmin'), ybMaxN = document.getElementById('f-ybmax');
+    if (params.has('ybmin')) { ybMinN.value = params.get('ybmin'); ybMinR.value = params.get('ybmin'); }
+    if (params.has('ybmax')) { ybMaxN.value = params.get('ybmax'); ybMaxR.value = params.get('ybmax'); }
+
+    EXPLORE.cmpA = document.getElementById('cmp-a').value;
+    EXPLORE.cmpB = document.getElementById('cmp-b').value;
+  }
+
   /* ---------------- theme toggle ---------------- */
 
   function setupThemeToggle() {
@@ -1196,6 +1688,7 @@
 
     R.q1(data); R.q2(data); R.q3(data); R.q4(data); R.q5(data); R.q6(data);
     wireControls();
+    setupExplore(data);
     R.q7(data); R.q8(data); R.q9(data); R.q10(data);
     R.insights(data);
   }
@@ -1226,6 +1719,8 @@
     loadDataset: loadDataset, isValid: isValid,
     q1: q1, q2: q2, q3: q3, q4: q4, q5: q5, q6: q6, q7: q7, q8: q8, q9: q9, q10: q10,
     insight: insight,
+    computeExplore: computeExplore,
+    exploreMatches: exploreMatches,
     PRICE_LOW: PRICE_LOW, PRICE_HIGH: PRICE_HIGH,
     quantileSorted: quantileSorted, medianSorted: medianSorted
   };

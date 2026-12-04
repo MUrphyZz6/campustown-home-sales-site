@@ -98,7 +98,7 @@
     .answer:empty { display: none; }
 
     .controls { display: flex; flex-wrap: wrap; gap: 1rem 1.5rem; margin: 0 0 1.25rem; }
-    .controls label { display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.8rem; color: var(--muted); }
+    .controls label { display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.8rem; color: var(--muted); min-width: 0; max-width: 100%; }
     .controls label > span { text-transform: uppercase; letter-spacing: 0.05em; font-size: 0.72rem; }
     .controls select,
     .controls input[type="number"] {
@@ -106,6 +106,7 @@
       font-size: 0.92rem;
       padding: 0.4rem 0.55rem;
       min-width: 11rem;
+      max-width: 100%;
       border: 1px solid var(--line);
       border-radius: 0.4rem;
       background: var(--bg);
@@ -185,11 +186,56 @@
     footer { margin-top: 3rem; padding-top: 1.25rem; border-top: 1px solid var(--line); font-size: 0.8rem; color: var(--muted); }
     footer p { margin: 0.3rem 0; }
 
+    /* explore */
+    .controls-wide { gap: 0.9rem 1.2rem; }
+    .range-filter { margin: 0 0 1.5rem; max-width: 36rem; }
+    .range-head { display: flex; justify-content: space-between; align-items: baseline; font-size: 0.75rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; margin: 0 0 0.5rem; }
+    .range-line { display: flex; align-items: center; gap: 0.7rem; margin: 0 0 0.5rem; }
+    .range-line > span { font-size: 0.78rem; color: var(--muted); width: 4.6rem; flex: none; }
+    .range-line input[type="range"] { flex: 1; min-width: 6rem; accent-color: var(--bar); }
+    .range-line input[type="number"] { width: 7rem; flex: none; font: inherit; font-size: 0.9rem; padding: 0.3rem 0.45rem; border: 1px solid var(--line); border-radius: 0.35rem; background: var(--bg); color: var(--ink); }
+
+    .keynums { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: 0.9rem 1.5rem; background: var(--panel); border-left: 3px solid var(--bar); padding: 0.9rem 1rem; margin: 0 0 1.75rem; }
+    .keynums span { display: block; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+    .keynums strong { font-size: 1.32rem; font-variant-numeric: tabular-nums; }
+
+    .map { max-width: 46rem; }
+    .map svg { width: 100%; height: auto; display: block; }
+    .map .frame { fill: none; stroke: var(--line); }
+    .map .city-dot { cursor: pointer; }
+    .map .city-dot circle { fill: var(--bar); opacity: 0.55; stroke: var(--bg); stroke-width: 1.5; }
+    .map .city-dot:hover circle { opacity: 1; }
+    .map .city-dot.is-on circle { fill: var(--accent); opacity: 1; }
+    .map .city-dot text { font-size: 9px; fill: var(--muted); }
+    .map .city-dot.is-on text { fill: var(--accent); font-weight: 700; }
+
+    .cmp { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin: 0 0 1.25rem; }
+    .cmp-card { border: 1px solid var(--line); border-radius: 0.45rem; padding: 0.85rem 1rem; }
+    .cmp-card h4 { margin: 0 0 0.6rem; font-size: 0.95rem; }
+    .cmp-card dt { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+    .cmp-card dd { margin: 0 0 0.55rem; font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+    .cmp-diff { border-left: 3px solid var(--accent); background: var(--accent-bg); padding: 0.65rem 0.9rem; font-size: 0.92rem; margin: 0 0 1.5rem; }
+
+    th.sortable { cursor: pointer; user-select: none; white-space: nowrap; }
+    th.sortable::after { content: ' \2195'; font-size: 0.9em; opacity: 0.45; }
+    th.sortable[aria-sort="ascending"]::after { content: ' \2191'; opacity: 1; }
+    th.sortable[aria-sort="descending"]::after { content: ' \2193'; opacity: 1; }
+
     @media (max-width: 42rem) {
       .bar-row { grid-template-columns: 1fr minmax(5.5rem, auto); gap: 0.2rem 0.7rem; }
       .bar-label { grid-column: 1 / -1; text-align: left; }
       .div-row { grid-template-columns: 1fr minmax(4rem, auto); gap: 0.2rem 0.6rem; }
       .div-row .bar-label { grid-column: 1 / -1; text-align: left; }
+      .cmp { grid-template-columns: 1fr; }
+      .controls label { flex: 1 1 100%; }
+      .controls select, .controls input[type="number"] { width: 100%; min-width: 0; }
+      .range-line { flex-wrap: wrap; }
+      .range-line > span { width: 100%; }
+      .table-wrap th:nth-child(n+4), .table-wrap td:nth-child(n+4) { display: none; }
+      .table-wrap table { font-size: 0.78rem; }
+      .table-wrap th, .table-wrap td { padding: 0.35rem 0.45rem; white-space: normal; overflow-wrap: anywhere; }
+      th.sortable { white-space: normal; }
+      .keynums { grid-template-columns: 1fr 1fr; }
     }
   </style>
 </head>
@@ -229,6 +275,7 @@
         <li>One row is one completed sale. Cities are city and state together. Campus areas are the <code>university</code> column.</li>
         <li>Range controls include both end values. In Q7, Q8 and Q10 a sale above $5,000,000 is never counted, even if a larger amount is typed.</li>
         <li>Q1 to Q6 always use the full dataset and do not change. Q7 to Q10 recompute from the data whenever their settings change.</li>
+        <li>The Explore section has its own filters, and they do not change Q1 to Q6. <a href="#methods">Data and methods</a> states how every figure is defined.</li>
       </ul>
     </div>
 
@@ -311,6 +358,68 @@
       <div class="viz" id="q6-viz"></div>
     </section>
 
+    <section id="explore">
+      <h2>Explore the sales</h2>
+      <p class="rule">
+        These filters change this section only. Q1 to Q6 above always answer for the full dataset, and
+        Q7 to Q10 below have their own controls. Every filter is stored in the page address, so a copied
+        link shows the same view.
+      </p>
+
+      <div class="controls controls-wide">
+        <label for="f-area"><span>Campus area</span><select id="f-area"></select></label>
+        <label for="f-city"><span>City</span><select id="f-city"></select></label>
+        <label for="f-year"><span>Year</span><select id="f-year"></select></label>
+        <label for="f-beds"><span>Bedrooms (exactly)</span><select id="f-beds"></select></label>
+        <label for="f-pmin"><span>Lowest price ($)</span><input type="number" id="f-pmin" step="1000"></label>
+        <label for="f-pmax"><span>Highest price ($)</span><input type="number" id="f-pmax" step="1000"></label>
+      </div>
+
+      <div class="controls controls-wide">
+        <label for="f-garage"><span>Garage</span><select id="f-garage"></select></label>
+        <label for="f-basement"><span>Basement</span><select id="f-basement"></select></label>
+        <label for="f-fireplace"><span>Fireplace</span><select id="f-fireplace"></select></label>
+      </div>
+
+      <div class="range-filter">
+        <div class="range-head"><span>Year built</span><output id="f-yb-out"></output></div>
+        <div class="range-line">
+          <span>Earliest</span>
+          <input type="range" id="f-ybmin-range" step="1">
+          <input type="number" id="f-ybmin" step="1">
+        </div>
+        <div class="range-line">
+          <span>Latest</span>
+          <input type="range" id="f-ybmax-range" step="1">
+          <input type="number" id="f-ybmax" step="1">
+        </div>
+      </div>
+
+      <div class="keynums" id="keynums"></div>
+
+      <h3>Map of city locations</h3>
+      <p class="rule">
+        Each dot is one city, placed at the median latitude and longitude of its sales. Click a city to
+        filter everything in this section to it; click the same city again to clear it.
+      </p>
+      <div class="map" id="map"></div>
+
+      <h3>Compare two cities</h3>
+      <p class="rule">
+        The comparison uses the year sold, bedroom, price, year built and feature filters above, but not
+        the city or campus filter, because you are choosing the two cities here.
+      </p>
+      <div class="controls">
+        <label for="cmp-a"><span>City A</span><select id="cmp-a"></select></label>
+        <label for="cmp-b"><span>City B</span><select id="cmp-b"></select></label>
+      </div>
+      <div id="cmp-out"></div>
+
+      <h3>Results by city</h3>
+      <p class="rule">Click a column header to sort the table by that column.</p>
+      <div class="viz" id="explore-table"></div>
+    </section>
+
     <section id="q7">
       <h2>Q7. For a selected number of bedrooms, which city has the lowest median sale price?</h2>
       <p class="rule">Rows: valid prices, with exactly the number of bedrooms you pick.</p>
@@ -353,6 +462,48 @@
       </div>
       <p class="answer" id="q10-answer">&mdash;</p>
       <div class="viz" id="q10-viz"></div>
+    </section>
+
+    <section id="methods">
+      <h2>Data and methods</h2>
+      <div class="prose">
+        <p>
+          <strong>The price rule.</strong> A valid price is a <code>sale_price</code> from $10,000 to
+          $5,000,000, inclusive. That keeps 35,371 of the 35,442 rows. Q1, Q3 (second ranking), Q4, Q5,
+          Q6, Q7, Q8, Q10 and the Explore section use valid prices only. Q2 and Q9 use all rows, because
+          their questions ask for them, and that contrast is what the Insights section measures.
+        </p>
+        <p>
+          <strong>Days on market.</strong> Days on market is <code>contract_date</code> minus
+          <code>list_date</code>, counted to the contract, not to closing. It can be computed on 28,028
+          rows that have both dates. A blank date is excluded rather than treated as zero, because a
+          blank means no listing or no contract was recorded, and counting it as zero would make
+          thousands of homes look as if they sold instantly. 67 sales took more than a year to go under
+          contract, so a median is used rather than a mean.
+        </p>
+        <p>
+          <strong>Missing values.</strong> A blank is never read as zero. A city's median ignores rows
+          without that value, and each chart says how many rows it used. In the garage, basement and
+          fireplace filters, a blank is reported as Unknown, not as "no", so those three choices stay
+          distinct. Six rows have no sale date at all, so Q9 cannot count them.
+        </p>
+        <p>
+          <strong>Chart types.</strong> Q1 to Q10 use seven: a bar chart, a dumbbell chart, a slope chart,
+          a diverging bar chart, a box plot, a column chart and a histogram, which is above the three the
+          assignment asks for. Every chart labels the values behind its answer.
+        </p>
+        <p>
+          <strong>Narrow screens.</strong> On a phone, tables keep their first three columns and the
+          comparison cards stack, so the page never needs sideways scrolling. The full numbers are in the
+          repository.
+        </p>
+        <p>
+          <strong>Dataset.</strong> College-town home sales dataset, version 1.0 (2026). University of
+          Illinois-Deloitte Foundation Center for Business Emerging Technologies. Data collected March
+          2026. Read from <code>data/college_town_home_sales.csv</code> in the browser; nothing is
+          precomputed.
+        </p>
+      </div>
     </section>
 
     <section id="insights">
