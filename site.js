@@ -403,7 +403,22 @@
     clear(host);
     host.appendChild(el('div', 'nodata', message));
   }
-  function table(host, captionText, headers, rows, topIndex) {
+
+  /* Order rows for display only. The answer a question states never depends on this. */
+  function sortItems(items, mode, keyFn, nameKey) {
+    var copy = items.slice();
+    function byName(a, b) { return a[nameKey] < b[nameKey] ? -1 : a[nameKey] > b[nameKey] ? 1 : 0; }
+    if (mode === 'name') {
+      copy.sort(byName);
+    } else if (mode === 'asc') {
+      copy.sort(function (a, b) { return keyFn(a) - keyFn(b) || byName(a, b); });
+    } else {
+      copy.sort(function (a, b) { return keyFn(b) - keyFn(a) || byName(a, b); });
+    }
+    return copy;
+  }
+  function table(host, captionText, headers, rows, opts) {
+    var isTop = (opts && opts.isTop) || function () { return false; };
     var wrap = el('div', 'table-wrap');
     var t = el('table');
     var cap = el('caption', null, captionText);
@@ -416,7 +431,7 @@
     t.appendChild(thead);
     var tbody = el('tbody');
     rows.forEach(function (cells, i) {
-      var tr = el('tr', i === topIndex ? 'is-top' : null);
+      var tr = el('tr', isTop(i) ? 'is-top' : null);
       cells.forEach(function (c, j) {
         tr.appendChild(el('td', headers[j].num ? 'num' : null, c));
       });
@@ -435,7 +450,8 @@
     var bars = el('div', 'bars');
     var frag = document.createDocumentFragment();
     cfg.items.forEach(function (it, i) {
-      var row = el('div', 'bar-row' + (cfg.accentTop && i === 0 ? ' is-top' : ''));
+      var accent = cfg.accent ? cfg.accent(it, i) : false;
+      var row = el('div', 'bar-row' + (accent ? ' is-top' : ''));
       row.setAttribute('role', 'img');
       row.setAttribute('aria-label', it.label + ': ' + it.display + (it.count != null ? ', ' + formatInt(it.count) + ' sales' : ''));
       var lab = el('div', 'bar-label', it.label);
@@ -455,7 +471,7 @@
 
   /* ---------------- chart: dumbbell (Q2) ---------------- */
 
-  function renderDumbbell(host, items) {
+  function renderDumbbell(host, items, highlightPlace) {
     var W = 920, rowH = 26, top = 26, left = 130, right = 96;
     var H = top + items.length * rowH + 14;
     var maxV = 0, minV = Infinity;
@@ -479,11 +495,18 @@
 
     items.forEach(function (it, i) {
       var y = top + i * rowH + rowH / 2;
-      svg.appendChild(svgEl('text', { x: left - 10, y: y + 4, class: 'lbl', 'text-anchor': 'end' }, it.place));
+      var on = highlightPlace && it.place === highlightPlace;
+      svg.appendChild(svgEl('text', {
+        x: left - 10, y: y + 4, class: 'lbl', 'text-anchor': 'end',
+        'font-weight': on ? 700 : null, fill: on ? 'var(--accent)' : null
+      }, it.place));
       svg.appendChild(svgEl('line', { x1: X(it.median), y1: y, x2: X(it.mean), y2: y, class: 'conn' }));
       svg.appendChild(svgEl('circle', { cx: X(it.median), cy: y, r: 3.6, class: 'dot' }));
       svg.appendChild(svgEl('circle', { cx: X(it.mean), cy: y, r: 3.6, class: 'dot2' }));
-      svg.appendChild(svgEl('text', { x: W - right + 14, y: y + 4, class: 'val' }, formatPct(it.gap, 1)));
+      svg.appendChild(svgEl('text', {
+        x: W - right + 14, y: y + 4, class: 'val',
+        fill: on ? 'var(--accent)' : null, 'font-weight': on ? 650 : null
+      }, formatPct(it.gap, 1)));
     });
 
     var target = host.querySelector('.legend');
@@ -558,7 +581,7 @@
 
   /* ---------------- chart: box plot (Q5) ---------------- */
 
-  function renderBoxPlot(host, items) {
+  function renderBoxPlot(host, items, highlight) {
     var W = 920, rowH = 30, top = 34, left = 210, right = 76;
     var H = top + items.length * rowH + 16;
     var maxV = 0;
@@ -578,16 +601,26 @@
 
     items.forEach(function (it, i) {
       var y = top + i * rowH + rowH / 2, bh = 12;
-      svg.appendChild(svgEl('text', { x: left - 10, y: y + 4, class: 'lbl', 'text-anchor': 'end' }, it.uni));
+      var on = highlight && it.uni === highlight;
+      svg.appendChild(svgEl('text', {
+        x: left - 10, y: y + 4, class: 'lbl', 'text-anchor': 'end',
+        'font-weight': on ? 700 : null, fill: on ? 'var(--accent)' : null
+      }, it.uni));
       svg.appendChild(svgEl('line', { x1: X(it.whiskLo), y1: y, x2: X(it.whiskHi), y2: y, stroke: 'var(--muted)', 'stroke-width': 1 }));
       svg.appendChild(svgEl('line', { x1: X(it.whiskLo), y1: y - 5, x2: X(it.whiskLo), y2: y + 5, stroke: 'var(--muted)', 'stroke-width': 1 }));
       svg.appendChild(svgEl('line', { x1: X(it.whiskHi), y1: y - 5, x2: X(it.whiskHi), y2: y + 5, stroke: 'var(--muted)', 'stroke-width': 1 }));
       svg.appendChild(svgEl('rect', {
         x: X(it.q1), y: y - bh / 2, width: Math.max(1, X(it.q3) - X(it.q1)), height: bh,
-        fill: 'var(--bar)', opacity: 0.35, rx: 2
+        fill: on ? 'var(--accent)' : 'var(--bar)', opacity: on ? 0.45 : 0.35, rx: 2
       }));
-      svg.appendChild(svgEl('line', { x1: X(it.median), y1: y - bh / 2, x2: X(it.median), y2: y + bh / 2, stroke: 'var(--bar)', 'stroke-width': 2.4 }));
-      svg.appendChild(svgEl('text', { x: W - right + 10, y: y + 4, class: 'val' }, formatDays(it.median)));
+      svg.appendChild(svgEl('line', {
+        x1: X(it.median), y1: y - bh / 2, x2: X(it.median), y2: y + bh / 2,
+        stroke: on ? 'var(--accent)' : 'var(--bar)', 'stroke-width': 2.4
+      }));
+      svg.appendChild(svgEl('text', {
+        x: W - right + 10, y: y + 4, class: 'val',
+        fill: on ? 'var(--accent)' : null, 'font-weight': on ? 650 : null
+      }, formatDays(it.median)));
     });
 
     host.appendChild(svg);
@@ -690,17 +723,23 @@
       ' at ' + formatMoney(res.second.median) + ', from ' + formatInt(res.second.count) + ' sales.'));
     ans.appendChild(s);
 
+    var selected = document.getElementById('q1-sort');
+    var mode = selected ? selected.value : 'desc';
+    var items = sortItems(res.items, mode, function (it) { return it.median; }, 'place');
+    var order = mode === 'name' ? ', in city order' : (mode === 'asc' ? ', lowest first' : ', highest first');
+
     clear(host);
-    caption(host, 'Bar chart', 'median sale price of every city, highest first');
+    caption(host, 'Bar chart', 'median sale price of every city' + order);
     renderBars(host, {
-      accentTop: true,
-      items: res.items.map(function (it) {
+      accent: function (it) { return it.label === res.best.place; },
+      items: items.map(function (it) {
         return { label: it.place, value: it.median, display: formatMoney(it.median) };
       })
     });
     table(host, 'Median sale price of every city, valid prices only',
       [{ label: 'City' }, { label: 'Valid sales', num: true }, { label: 'Median sale price', num: true }],
-      res.items.map(function (it) { return [it.place, formatInt(it.count), formatMoney(it.median)]; }), 0);
+      items.map(function (it) { return [it.place, formatInt(it.count), formatMoney(it.median)]; }),
+      { isTop: function (i) { return items[i].place === res.best.place; } });
   };
 
   R.q2 = function (data) {
@@ -722,16 +761,21 @@
         formatMoney(top.meanDropFromMax) + ' and leave the median unchanged.'));
     }
 
+    var selected = document.getElementById('q2-sort');
+    var mode = selected ? selected.value : 'desc';
+    var items = sortItems(res.items, mode, function (it) { return it.gap; }, 'place');
+    var order = mode === 'name' ? ', in city order' : (mode === 'asc' ? ', smallest gap first' : ', largest gap first');
+
     clear(host);
-    caption(host, 'Dumbbell chart', 'median and mean of every city, all rows, sorted by size of gap');
+    caption(host, 'Dumbbell chart', 'median and mean of every city, all rows' + order);
     host.appendChild(el('div', 'legend'));
-    renderDumbbell(host, res.items);
+    renderDumbbell(host, items, res.best.place);
     table(host, 'Mean and median of every city, all rows',
       [{ label: 'City' }, { label: 'Sales', num: true }, { label: 'Mean', num: true },
        { label: 'Median', num: true }, { label: 'Mean above median', num: true }],
-      res.items.map(function (it) {
+      items.map(function (it) {
         return [it.place, formatInt(it.count), formatMoney(it.mean), formatMoney(it.median), formatPct(it.gap, 1)];
-      }), 0);
+      }), { isTop: function (i) { return items[i].place === res.best.place; } });
   };
 
   R.q3 = function (data) {
@@ -763,7 +807,7 @@
       res.items.map(function (it) {
         return [it.place, formatMoney(it.meanAll), it.rankAll, formatMoney(it.meanValid), it.rankValid,
           it.delta === 0 ? 'no change' : ((it.delta > 0 ? '+' : '') + it.delta)];
-      }), -1);
+      }), {});
   };
 
   R.q4 = function (data) {
@@ -782,15 +826,20 @@
       ans.appendChild(document.createTextNode(' No campus area decreased.'));
     }
 
+    var selected = document.getElementById('q4-sort');
+    var mode = selected ? selected.value : 'desc';
+    var items = sortItems(res.items, mode, function (it) { return it.pct; }, 'uni');
+    var order = mode === 'name' ? ', in campus order' : (mode === 'asc' ? ', largest decrease first' : ', largest increase first');
+
     clear(host);
-    caption(host, 'Diverging bar chart', 'percent change in median sale price, 2024 to 2025');
-    renderDiverging(host, res.items);
+    caption(host, 'Diverging bar chart', 'percent change in median sale price, 2024 to 2025' + order);
+    renderDiverging(host, items);
     table(host, 'Percent change in median sale price, 2024 to 2025',
       [{ label: 'Campus area' }, { label: 'Median 2024', num: true }, { label: 'Sales 2024', num: true },
        { label: 'Median 2025', num: true }, { label: 'Sales 2025', num: true }, { label: 'Change', num: true }],
-      res.items.map(function (it) {
+      items.map(function (it) {
         return [it.uni, formatMoney(it.m24), formatInt(it.n24), formatMoney(it.m25), formatInt(it.n25), formatPct(it.pct)];
-      }), 0);
+      }), { isTop: function () { return false; } });
   };
 
   R.q5 = function (data) {
@@ -804,12 +853,16 @@
       ', and the fastest is ' + res.fastest.uni + ' at ' + formatDays(res.fastest.median) + '.'));
     ans.appendChild(s);
 
+    var picked = document.getElementById('q5-highlight');
+    var highlight = picked ? picked.value : '';
+
     clear(host);
     caption(host, 'Box plot', 'days on market for every campus area, sorted by median');
-    renderBoxPlot(host, res.items);
+    renderBoxPlot(host, res.items, highlight);
     table(host, 'Days on market by campus area',
       [{ label: 'Campus area' }, { label: 'Sales with both dates', num: true }, { label: 'Median days', num: true }],
-      res.items.map(function (it) { return [it.uni, formatInt(it.count), formatDays(it.median)]; }), -1);
+      res.items.map(function (it) { return [it.uni, formatInt(it.count), formatDays(it.median)]; }),
+      { isTop: function (i) { return !!highlight && res.items[i].uni === highlight; } });
   };
 
   R.q6 = function (data) {
@@ -823,10 +876,15 @@
       res.lowest.uni + ' at ' + res.lowest.pct.toFixed(3) + '%.'));
     ans.appendChild(s);
 
+    var picked = document.getElementById('q6-highlight');
+    var highlight = picked ? picked.value : '';
+
     clear(host);
     caption(host, 'Bar chart', 'total annual tax divided by total sale price, per campus area');
     renderBars(host, {
-      accentTop: true,
+      accent: function (it) {
+        return highlight ? it.label === highlight : it.label === res.highest.uni;
+      },
       items: res.items.map(function (it) {
         return { label: it.uni, value: it.pct, display: it.pct.toFixed(2) + '%' };
       })
@@ -836,7 +894,7 @@
        { label: 'Total sale price', num: true }, { label: 'Tax as % of price', num: true }],
       res.items.map(function (it) {
         return [it.uni, formatInt(it.count), formatMoney(it.tax), formatMoney(it.price), it.pct.toFixed(3) + '%'];
-      }), 0);
+      }), { isTop: function (i) { return highlight ? res.items[i].uni === highlight : i === 0; } });
   };
 
   R.q7 = function (data) {
@@ -858,14 +916,15 @@
 
     caption(host, 'Bar chart', 'median sale price by city, exactly ' + beds + ' bedrooms, lowest first');
     renderBars(host, {
-      accentTop: true,
+      accent: function (it, i) { return i === 0; },
       items: res.items.map(function (it) {
         return { label: it.place, value: it.median, display: formatMoney(it.median), count: it.count };
       })
     });
     table(host, 'Every city, exactly ' + beds + ' bedrooms',
       [{ label: 'City' }, { label: 'Sales', num: true }, { label: 'Median sale price', num: true }],
-      res.items.map(function (it) { return [it.place, formatInt(it.count), formatMoney(it.median)]; }), 0);
+      res.items.map(function (it) { return [it.place, formatInt(it.count), formatMoney(it.median)]; }),
+      { isTop: function (i) { return i === 0; } });
   };
 
   R.q8 = function (data) {
@@ -895,14 +954,15 @@
 
     caption(host, 'Bar chart', 'median days on market by city, shortest first');
     renderBars(host, {
-      accentTop: true,
+      accent: function (it, i) { return i === 0; },
       items: res.items.map(function (it) {
         return { label: it.place, value: it.median, display: formatDays(it.median), count: it.count };
       })
     });
     table(host, 'Every city, prices from ' + formatMoney(res.lo) + ' to ' + formatMoney(res.hi),
       [{ label: 'City' }, { label: 'Sales used', num: true }, { label: 'Median days on market', num: true }],
-      res.items.map(function (it) { return [it.place, formatInt(it.count), formatDays(it.median)]; }), 0);
+      res.items.map(function (it) { return [it.place, formatInt(it.count), formatDays(it.median)]; }),
+      { isTop: function (i) { return i === 0; } });
   };
 
   R.q9 = function (data) {
@@ -931,7 +991,7 @@
     table(host, 'Sales per month, ' + place + ' ' + year,
       [{ label: 'Month' }, { label: 'Sales', num: true }],
       res.months.map(function (c, i) { return [MONTHS[i], formatInt(c)]; }),
-      res.peakMonth);
+      { isTop: function (i) { return i === res.peakMonth; } });
   };
 
   R.q10 = function (data) {
@@ -1001,7 +1061,16 @@
     fillSelect(document.getElementById('q10-uni'), DATA.unis, null,
       DATA.unis.indexOf('University of Illinois Urbana-Champaign') >= 0 ? 'University of Illinois Urbana-Champaign' : DATA.unis[0]);
 
+    var noHighlight = function (u) { return u === '' ? 'No highlight' : u; };
+    fillSelect(document.getElementById('q5-highlight'), [''].concat(DATA.unis), noHighlight, '');
+    fillSelect(document.getElementById('q6-highlight'), [''].concat(DATA.unis), noHighlight, '');
+
     var defs = [
+      ['q1-sort', 'change', R.q1],
+      ['q2-sort', 'change', R.q2],
+      ['q4-sort', 'change', R.q4],
+      ['q5-highlight', 'change', R.q5],
+      ['q6-highlight', 'change', R.q6],
       ['q7-beds', 'change', R.q7],
       ['q8-min', 'input', R.q8], ['q8-max', 'input', R.q8],
       ['q9-city', 'change', R.q9], ['q9-year', 'change', R.q9],

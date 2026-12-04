@@ -218,6 +218,15 @@
     <section id="q1">
       <h2>Q1. Which city has the highest median sale price?</h2>
       <p class="rule">Rows: valid prices only, $10,000 to $5,000,000 inclusive.</p>
+      <div class="controls">
+        <label for="q1-sort"><span>Order of the rows (does not change the answer)</span>
+          <select id="q1-sort">
+            <option value="desc" selected>Highest median first</option>
+            <option value="asc">Lowest median first</option>
+            <option value="name">City, A to Z</option>
+          </select>
+        </label>
+      </div>
       <p class="answer" id="q1-answer">&mdash;</p>
       <div class="viz" id="q1-viz"></div>
     </section>
@@ -225,6 +234,15 @@
     <section id="q2">
       <h2>Q2. Which city's mean sale price is furthest above its median, as a percent of the median?</h2>
       <p class="rule">Rows: all rows, no price rule. Gap = (mean minus median) divided by the median.</p>
+      <div class="controls">
+        <label for="q2-sort"><span>Order of the rows (does not change the answer)</span>
+          <select id="q2-sort">
+            <option value="desc" selected>Largest gap first</option>
+            <option value="asc">Smallest gap first</option>
+            <option value="name">City, A to Z</option>
+          </select>
+        </label>
+      </div>
       <p class="answer" id="q2-answer">&mdash;</p>
       <div class="viz" id="q2-viz"></div>
     </section>
@@ -239,6 +257,15 @@
     <section id="q4">
       <h2>Q4. For each campus area, what was the percent change in median sale price from 2024 to 2025?</h2>
       <p class="rule">Rows: valid prices only. Year comes from <code>sale_date</code>; campus area is <code>university</code>.</p>
+      <div class="controls">
+        <label for="q4-sort"><span>Order of the rows (does not change the answer)</span>
+          <select id="q4-sort">
+            <option value="desc" selected>Largest increase first</option>
+            <option value="asc">Largest decrease first</option>
+            <option value="name">Campus area, A to Z</option>
+          </select>
+        </label>
+      </div>
       <p class="answer" id="q4-answer">&mdash;</p>
       <div class="viz" id="q4-viz"></div>
     </section>
@@ -246,6 +273,11 @@
     <section id="q5">
       <h2>Q5. For each campus area, what is the median days on market?</h2>
       <p class="rule">Rows: valid prices with both a <code>list_date</code> and a <code>contract_date</code>. Days on market is contract date minus list date.</p>
+      <div class="controls">
+        <label for="q5-highlight"><span>Highlight a campus area (does not change the answer)</span>
+          <select id="q5-highlight"></select>
+        </label>
+      </div>
       <p class="answer" id="q5-answer">&mdash;</p>
       <div class="viz" id="q5-viz"></div>
     </section>
@@ -253,6 +285,11 @@
     <section id="q6">
       <h2>Q6. For each campus area, what is the total annual property tax as a percent of the total sale price?</h2>
       <p class="rule">Rows: valid prices, and <code>tax_annual_amount</code> above 0 and below 10% of the sale price. Percent = sum of tax divided by sum of sale price.</p>
+      <div class="controls">
+        <label for="q6-highlight"><span>Highlight a campus area (does not change the answer)</span>
+          <select id="q6-highlight"></select>
+        </label>
+      </div>
       <p class="answer" id="q6-answer">&mdash;</p>
       <div class="viz" id="q6-viz"></div>
     </section>
