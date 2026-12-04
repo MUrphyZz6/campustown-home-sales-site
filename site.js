@@ -348,6 +348,29 @@
       });
   }
 
+  function setupThemeToggle() {
+    var button = document.getElementById('theme-toggle');
+    if (!button) return;
+
+    function isDark() {
+      return document.documentElement.getAttribute('data-theme') === 'dark';
+    }
+    function paint() {
+      var dark = isDark();
+      button.textContent = dark ? 'Switch to light mode' : 'Switch to dark mode';
+      button.setAttribute('aria-pressed', dark ? 'true' : 'false');
+    }
+
+    button.addEventListener('click', function () {
+      var next = isDark() ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', next);
+      try { localStorage.setItem('theme', next); } catch (e) { /* storage can be blocked */ }
+      paint();
+    });
+
+    paint();
+  }
+
   var api = {
     parseCsv: parseCsv,
     computeReport: computeReport,
@@ -361,6 +384,7 @@
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 
   if (typeof document !== 'undefined') {
+    setupThemeToggle();
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
     else boot();
   }

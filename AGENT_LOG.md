@@ -40,3 +40,16 @@ Copy this outline for each entry:
 - **Where it went wrong, and how I caught it:** My first version drew the mean and the median in two shades of the same teal, so the pair of bars in Q2 was hard to tell apart. I caught it by rendering the page in a headless browser and looking at the result instead of trusting the code. I had the two series moved to clearly different colours, amber for the mean and teal for the median, and kept the legend.
 - **Checked or changed:** Ran the shipped `site.js` under Node against the full CSV and compared every figure with an independent pandas calculation: all 18 Q1 medians and all 18 Q2 mean, median and gap rows matched exactly, the row arithmetic 35,442 - 40 - 31 = 35,371 held, and the effect of the single largest sale on the Athens mean came to $28,802. Then dumped the rendered DOM from headless Chrome to confirm 18 chart rows and 18 table rows in each section, and that the amber mean bar is always at least as long as the teal median bar.
 
+## 2026-12-04: Light and dark mode toggle
+
+- **Asked:**
+
+  ```
+  I merged that pull request. Next, add a light and dark mode toggle at the top of the page. Make sure the charts stay readable in both modes. When you are done, commit the changes and open a pull request into main.
+  ```
+
+- **Agent produced:** A toggle button at the top right of the page. Clicking it switches the whole page between light and dark. The choice is saved in the browser, so it survives a reload, and it is applied by a small script in the head before the page paints, so there is no flash of the wrong colours. The dark palette redefines the same CSS variables as the light one, which means the charts, the tables and the text all switch together without any second set of rules. With no saved choice the page follows the operating system's light or dark setting.
+- **Where it went wrong, and how I caught it:** My first automated check of the toggle recorded nothing, because it read the bar colours before the page had finished loading the 9 MB CSV, so the chart did not exist yet. The page was fine; the check was wrong. I made the check wait until the chart had rendered, and it then passed. It was a useful reminder that this page cannot draw anything until the whole CSV has been read.
+- **Checked or changed:** Clicked the button in a headless browser and recorded the result: the label flips between "Switch to dark mode" and "Switch to light mode", `aria-pressed` flips with it, `localStorage.theme` stores the choice, the page background, text colour and bar colour all change, a second click returns to the starting theme, and both sections still show 18 chart rows in each mode. Computed WCAG contrast for both palettes: body text 14.9:1 in light and 15.7:1 in dark, the median bar 7.1:1 and 8.5:1, the mean bar 3.8:1 and 8.8:1, all above the 3:1 needed for graphics and the 4.5:1 needed for text. Looked at a screenshot of each mode rather than trusting the numbers alone.
+
+
