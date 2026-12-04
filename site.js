@@ -557,13 +557,14 @@
     });
     bars.appendChild(frag);
     host.appendChild(bars);
+    if (cfg.axis) host.appendChild(el('p', 'axis-note', cfg.axis));
   }
 
   /* ---------------- chart: dumbbell (Q2) ---------------- */
 
   function renderDumbbell(host, items, highlightPlace) {
     var W = 920, rowH = 26, top = 26, left = 130, right = 96;
-    var H = top + items.length * rowH + 14;
+    var H = top + items.length * rowH + 30;
     var maxV = 0, minV = Infinity;
     items.forEach(function (it) {
       if (it.mean > maxV) maxV = it.mean;
@@ -598,6 +599,10 @@
         fill: on ? 'var(--accent)' : null, 'font-weight': on ? 650 : null
       }, formatPct(it.gap, 1)));
     });
+
+    svg.appendChild(svgEl('text', {
+      x: (x0 + x1) / 2, y: H - 6, class: 'axis-title', 'text-anchor': 'middle'
+    }, 'Sale price, US dollars'));
 
     var target = host.querySelector('.legend');
     if (!target) {
@@ -645,7 +650,7 @@
 
   /* ---------------- chart: diverging bars (Q4) ---------------- */
 
-  function renderDiverging(host, items) {
+  function renderDiverging(host, items, axisNote) {
     var maxAbs = 0;
     items.forEach(function (it) { maxAbs = Math.max(maxAbs, Math.abs(it.pct)); });
     if (!maxAbs) maxAbs = 1;
@@ -667,13 +672,14 @@
       wrap.appendChild(row);
     });
     host.appendChild(wrap);
+    if (axisNote) host.appendChild(el('p', 'axis-note', axisNote));
   }
 
   /* ---------------- chart: box plot (Q5) ---------------- */
 
   function renderBoxPlot(host, items, highlight) {
     var W = 920, rowH = 30, top = 34, left = 210, right = 76;
-    var H = top + items.length * rowH + 16;
+    var H = top + items.length * rowH + 32;
     var maxV = 0;
     items.forEach(function (it) { maxV = Math.max(maxV, it.whiskHi); });
     if (!maxV) maxV = 1;
@@ -712,6 +718,10 @@
         fill: on ? 'var(--accent)' : null, 'font-weight': on ? 650 : null
       }, formatDays(it.median)));
     });
+
+    svg.appendChild(svgEl('text', {
+      x: (x0 + x1) / 2, y: H - 6, class: 'axis-title', 'text-anchor': 'middle'
+    }, 'Days on market, from listing to contract'));
 
     host.appendChild(svg);
     host.appendChild(el('p', 'caption', 'Box: interquartile range. Line: median. Whiskers stop at the most extreme sale within 1.5 times the interquartile range, so the slowest few sales are not drawn.'));
@@ -808,7 +818,7 @@
 
   function renderMeanShift(host, items) {
     var W = 920, rowH = 26, top = 34, left = 150, right = 118;
-    var H = top + items.length * rowH + 16;
+    var H = top + items.length * rowH + 32;
     var maxV = 0;
     items.forEach(function (it) { maxV = Math.max(maxV, it.meanAll, it.meanValid); });
     if (!maxV) maxV = 1;
@@ -846,6 +856,10 @@
       }, signedMoney(it.delta)));
     });
 
+    svg.appendChild(svgEl('text', {
+      x: (x0 + x1) / 2, y: H - 6, class: 'axis-title', 'text-anchor': 'middle'
+    }, 'Mean sale price, US dollars'));
+
     host.appendChild(svg);
   }
 
@@ -874,6 +888,7 @@
     caption(host, 'Bar chart', 'median sale price of every city' + order);
     renderBars(host, {
       accent: function (it) { return it.label === res.best.place; },
+      axis: 'Bar length: median sale price, US dollars',
       items: items.map(function (it) {
         return { label: it.place, value: it.median, display: formatMoney(it.median) };
       })
@@ -975,7 +990,7 @@
 
     clear(host);
     caption(host, 'Diverging bar chart', 'percent change in median sale price, 2024 to 2025' + order);
-    renderDiverging(host, items);
+    renderDiverging(host, items, 'Bar length: percent change in median sale price, 2024 to 2025');
     table(host, 'Percent change in median sale price, 2024 to 2025',
       [{ label: 'Campus area' }, { label: 'Median 2024', num: true }, { label: 'Sales 2024', num: true },
        { label: 'Median 2025', num: true }, { label: 'Sales 2025', num: true }, { label: 'Change', num: true }],
@@ -1027,6 +1042,7 @@
       accent: function (it) {
         return highlight ? it.label === highlight : it.label === res.highest.uni;
       },
+      axis: 'Bar length: total annual tax as a percent of total sale price',
       items: res.items.map(function (it) {
         return { label: it.uni, value: it.pct, display: it.pct.toFixed(2) + '%' };
       })
@@ -1059,6 +1075,7 @@
     caption(host, 'Bar chart', 'median sale price by city, exactly ' + beds + ' bedrooms, lowest first');
     renderBars(host, {
       accent: function (it, i) { return i === 0; },
+      axis: 'Bar length: median sale price, US dollars',
       items: res.items.map(function (it) {
         return { label: it.place, value: it.median, display: formatMoney(it.median), count: it.count };
       })
@@ -1097,6 +1114,7 @@
     caption(host, 'Bar chart', 'median days on market by city, shortest first');
     renderBars(host, {
       accent: function (it, i) { return i === 0; },
+      axis: 'Bar length: median days on market',
       items: res.items.map(function (it) {
         return { label: it.place, value: it.median, display: formatDays(it.median), count: it.count };
       })
