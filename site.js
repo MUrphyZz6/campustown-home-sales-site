@@ -1,14 +1,18 @@
 /*
- * What homes sold for in each city
+ * College-town home sales: two questions
  *
- * Every figure on the page is computed here, in the browser, from the CSV in data/.
+ * Every number on the page is computed here, in the browser, from the CSV in data/.
  * Nothing is precomputed, hard-coded or estimated.
+ *
+ * Q1 uses valid prices only: $10,000 to $5,000,000, inclusive.
+ * Q2 uses every row, with no price rule.
  */
 (function (global) {
   'use strict';
 
   var DATA_PATH = 'data/college_town_home_sales.csv';
-  var PRICE_RULE = 10000;
+  var PRICE_LOW = 10000;
+  var PRICE_HIGH = 5000000;
 
   /* Parse one line that contains quoted fields, following RFC 4180. */
   function parseQuotedLine(line) {
@@ -34,10 +38,7 @@
     return out;
   }
 
-  /*
-   * The dataset has one row per sale and no quoted field spans a line break,
-   * so splitting on line breaks is safe and much faster than a full scanner.
-   */
+  /* No quoted field spans a line break in this dataset, so splitting on lines is safe. */
   function parseCsv(text) {
     if (text.charCodeAt(0) === 0xfeff) text = text.slice(1);
     var lines = text.split('\n');
@@ -58,8 +59,10 @@
     return (n % 2) ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
   }
 
-  function computeCityStats(csvText, priceRule) {
-    var rule = priceRule == null ? PRICE_RULE : priceRule;
+  function computeReport(csvText, low, high) {
+    var lo = low == null ? PRICE_LOW : low;
+    var hi = high == null ? PRICE_HIGH : high;
+
     var rows = parseCsv(csvText);
     if (!rows.length) throw new Error('The dataset is empty.');
 
@@ -69,8 +72,10 @@
     var iPrice = header.indexOf('sale_price');
     if (iCity < 0 || iPrice < 0) throw new Error('Unexpected dataset columns; expected city and sale_price.');
 
-    var byCity = new Map();
-    var total = 0, excluded = 0, qualifying = 0;
+    var total = 0, skipped = 0, below = 0, above = 0;
+    var validCount = 0;
+    var all = new Map();      // place -> prices, every row
+    var validOnly = new Map(); // place -> prices, valid prices only
 
     for (var r = 1; r < rows.length; r++) {
       var row = rows[r];
@@ -78,98 +83,145 @@
       total++;
 
       var raw = (row[iPrice] || '').trim();
-      if (raw === '') continue;
-      var price = Number(raw);
-      if (!isFinite(price)) continue;
+      var price = raw === '' ? NaN : Number(raw);
+      if (!isFinite(price)) { skipped++; continue; }
 
-      if (price < rule) { excluded++; continue; }
-      qualifying++;
+      var place = (row[iCity] || '').trim();
+      if (iState >= 0) place += ', ' + (row[iState] || '').trim();
 
-      var city = (row[iCity] || '').trim();
-      var entry = byCity.get(city);
-      if (!entry) {
-        entry = { city: city, state: iState >= 0 ? (row[iState] || '').trim() : '', prices: [] };
-        byCity.set(city, entry);
-      }
-      entry.prices.push(price);
+      var bucket = all.get(place);
+      if (!bucket) { bucket = []; all.set(place, bucket); }
+      bucket.push(price);
+
+      if (price < lo) { below++; continue; }
+      if (price > hi) { above++; continue; }
+      validCount++;
+
+      var vb = validOnly.get(place);
+      if (!vb) { vb = []; validOnly.set(place, vb); }
+      vb.push(price);
     }
 
-    var cities = [];
-    byCity.forEach(function (e) {
-      e.prices.sort(function (a, b) { return a - b; });
-      cities.push({ city: e.city, state: e.state, sales: e.prices.length, median: median(e.prices) });
+    /* Q1: median of valid prices only. */
+    var q1 = [];
+    validOnly.forEach(function (prices, place) {
+      prices.sort(function (a, b) { return a - b; });
+      q1.push({ place: place, sales: prices.length, median: median(prices) });
     });
-
-    cities.sort(function (a, b) {
+    q1.sort(function (a, b) {
       if (b.median !== a.median) return b.median - a.median;
-      return a.city < b.city ? -1 : a.city > b.city ? 1 : 0;
+      return a.place < b.place ? -1 : a.place > b.place ? 1 : 0;
     });
 
-    return { total: total, excluded: excluded, qualifying: qualifying, priceRule: rule, cities: cities };
+    /* Q2: mean and median of every row, no price rule. */
+    var q2 = [];
+    all.forEach(function (prices, place) {
+      prices.sort(function (a, b) { return a - b; });
+      var n = prices.length;
+      var sum = 0, over = 0, max = prices[n - 1];
+      for (var i = 0; i < n; i++) {
+        sum += prices[i];
+        if (prices[i] > hi) over++;
+      }
+      var mean = sum / n;
+      var med = median(prices);
+      q2.push({
+        place: place,
+        sales: n,
+        sum: sum,
+        mean: mean,
+        median: med,
+        gapPct: ((mean - med) / med) * 100,
+        aboveCap: over,
+        max: max,
+        /* How much the single largest sale lifts the mean. */
+        meanDropFromMax: n > 1 ? mean - (sum - max) / (n - 1) : 0
+      });
+    });
+    q2.sort(function (a, b) {
+      if (b.gapPct !== a.gapPct) return b.gapPct - a.gapPct;
+      return a.place < b.place ? -1 : a.place > b.place ? 1 : 0;
+    });
+
+    return {
+      total: total,
+      skipped: skipped,
+      below: below,
+      above: above,
+      validCount: validCount,
+      priceLow: lo,
+      priceHigh: hi,
+      q1: q1,
+      q2: q2
+    };
   }
 
-  function formatMoney(value) {
-    return '$' + Math.round(value).toLocaleString('en-US');
+  function formatInt(v) { return Number(v).toLocaleString('en-US'); }
+  function formatMoney(v) { return '$' + Math.round(v).toLocaleString('en-US'); }
+  function formatPct(v) { return v.toFixed(1) + '%'; }
+
+  var WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+  function word(n) {
+    var w = WORDS[n] || String(n);
+    return w.charAt(0).toUpperCase() + w.slice(1);
   }
 
-  function formatInt(value) {
-    return Number(value).toLocaleString('en-US');
+  function el(tag, className, text) {
+    var node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text != null) node.textContent = text;
+    return node;
   }
 
-  function render(stats) {
-    document.getElementById('stat-cities').textContent = formatInt(stats.cities.length);
-    document.getElementById('stat-sales').textContent = formatInt(stats.qualifying);
-    document.getElementById('status').textContent =
-      'Showing ' + stats.cities.length + ' cities, ranked by median price.';
+  function renderQ1(report) {
+    document.getElementById('q1-answer').innerHTML = '';
 
-    var max = stats.cities.length ? stats.cities[0].median : 0;
-    var chart = document.getElementById('chart');
-    var tbody = document.getElementById('table-body');
+    var top = report.q1[0];
+    var second = report.q1[1];
+    var answer = document.getElementById('q1-answer');
+
+    var line = el('span');
+    line.appendChild(el('strong', null, top.place));
+    line.appendChild(document.createTextNode(
+      ' has the highest median sale price: ' + formatMoney(top.median) +
+      ', from ' + formatInt(top.sales) + ' sales with valid prices.'
+    ));
+    answer.appendChild(line);
+
+    if (second) {
+      answer.appendChild(document.createTextNode(
+        ' The next highest is ' + second.place + ' at ' + formatMoney(second.median) +
+        ', from ' + formatInt(second.sales) + ' sales.'
+      ));
+    }
+
+    var max = top.median;
+    var chart = document.getElementById('q1-chart');
+    var tbody = document.getElementById('q1-table');
     var chartFrag = document.createDocumentFragment();
     var tableFrag = document.createDocumentFragment();
 
-    stats.cities.forEach(function (c) {
-      var label = c.city + (c.state ? ', ' + c.state : '');
-
-      var row = document.createElement('div');
-      row.className = 'bar-row';
+    report.q1.forEach(function (c, i) {
+      var row = el('div', 'bar-row' + (i === 0 ? ' is-top' : ''));
       row.setAttribute('role', 'img');
-      row.setAttribute('aria-label', label + ': median ' + formatMoney(c.median) + ' from ' + formatInt(c.sales) + ' sales');
+      row.setAttribute('aria-label', c.place + ': median ' + formatMoney(c.median) + ' from ' + formatInt(c.sales) + ' sales');
+      row.appendChild(el('div', 'bar-label', c.place));
 
-      var lab = document.createElement('div');
-      lab.className = 'bar-label';
-      lab.textContent = label;
-
-      var track = document.createElement('div');
-      track.className = 'bar-track';
-      var fill = document.createElement('div');
-      fill.className = 'bar-fill';
+      var track = el('div', 'bar-track');
+      var fill = el('div', 'bar-fill fill-single');
       fill.style.width = (max > 0 ? (c.median / max) * 100 : 0).toFixed(2) + '%';
       track.appendChild(fill);
-
-      var val = document.createElement('div');
-      val.className = 'bar-value';
-      val.textContent = formatMoney(c.median);
-
-      row.appendChild(lab);
       row.appendChild(track);
-      row.appendChild(val);
 
+      row.appendChild(el('div', 'bar-value', formatMoney(c.median)));
       chartFrag.appendChild(row);
 
-      var tr = document.createElement('tr');
-      var tdCity = document.createElement('td');
-      tdCity.textContent = label;
-      var tdSales = document.createElement('td');
-      tdSales.className = 'num';
-      tdSales.textContent = formatInt(c.sales);
-      var tdMedian = document.createElement('td');
-      tdMedian.className = 'num';
-      tdMedian.textContent = formatMoney(c.median);
-      tr.appendChild(tdCity);
-      tr.appendChild(tdSales);
-      tr.appendChild(tdMedian);
-
+      var tr = el('tr', i === 0 ? 'is-top' : null);
+      tr.appendChild(el('td', null, c.place));
+      var td1 = el('td', 'num', formatInt(c.sales));
+      var td2 = el('td', 'num', formatMoney(c.median));
+      tr.appendChild(td1);
+      tr.appendChild(td2);
       tableFrag.appendChild(tr);
     });
 
@@ -177,6 +229,99 @@
     chart.appendChild(chartFrag);
     tbody.textContent = '';
     tbody.appendChild(tableFrag);
+  }
+
+  function renderQ2(report) {
+    var top = report.q2[0];
+    var answer = document.getElementById('q2-answer');
+    answer.innerHTML = '';
+
+    var first = el('span');
+    first.appendChild(el('strong', null, top.place));
+    first.appendChild(document.createTextNode(
+      ' has the largest gap: its mean sale price is ' + formatMoney(top.mean) +
+      ' against a median of ' + formatMoney(top.median) + ', so the mean sits ' +
+      formatPct(top.gapPct) + ' above the median.'
+    ));
+    answer.appendChild(first);
+
+    var why;
+    if (top.aboveCap > 0) {
+      why = ' ' + word(top.aboveCap) + ' of its ' + formatInt(top.sales) +
+        ' sales are above $5,000,000, and the largest, ' + formatMoney(top.max) + ', is about ' +
+        formatInt(Math.round(top.max / top.median)) + ' times the median. Removing that one sale would ' +
+        'lower the mean by about ' + formatMoney(top.meanDropFromMax) + ' and leave the median at ' +
+        formatMoney(top.median) + '. A mean is pulled by a handful of very large sales; a median only ' +
+        'counts position in the list.';
+    } else {
+      why = ' A few very expensive sales pull the mean up, while the median only counts position in the list.';
+    }
+    answer.appendChild(document.createTextNode(why));
+
+    var max = top.mean;
+    var chart = document.getElementById('q2-chart');
+    var tbody = document.getElementById('q2-table');
+    var chartFrag = document.createDocumentFragment();
+    var tableFrag = document.createDocumentFragment();
+
+    report.q2.forEach(function (c, i) {
+      var row = el('div', 'bar-row' + (i === 0 ? ' is-top' : ''));
+      row.setAttribute('role', 'img');
+      row.setAttribute('aria-label',
+        c.place + ': mean ' + formatMoney(c.mean) + ', median ' + formatMoney(c.median) +
+        ', mean ' + formatPct(c.gapPct) + ' above the median, from ' + formatInt(c.sales) + ' sales');
+      row.appendChild(el('div', 'bar-label', c.place));
+
+      var pair = el('div', 'pair');
+
+      var tMean = el('div', 'bar-track');
+      var fMean = el('div', 'bar-fill fill-mean');
+      fMean.style.width = (max > 0 ? (c.mean / max) * 100 : 0).toFixed(2) + '%';
+      tMean.appendChild(fMean);
+      pair.appendChild(tMean);
+
+      var tMed = el('div', 'bar-track');
+      var fMed = el('div', 'bar-fill fill-median');
+      fMed.style.width = (max > 0 ? (c.median / max) * 100 : 0).toFixed(2) + '%';
+      tMed.appendChild(fMed);
+      pair.appendChild(tMed);
+
+      row.appendChild(pair);
+      row.appendChild(el('div', 'bar-value', '+' + formatPct(c.gapPct)));
+      chartFrag.appendChild(row);
+
+      var tr = el('tr', i === 0 ? 'is-top' : null);
+      tr.appendChild(el('td', null, c.place));
+      tr.appendChild(el('td', 'num', formatInt(c.sales)));
+      tr.appendChild(el('td', 'num', formatMoney(c.mean)));
+      tr.appendChild(el('td', 'num', formatMoney(c.median)));
+      tr.appendChild(el('td', 'num', '+' + formatPct(c.gapPct)));
+      tableFrag.appendChild(tr);
+    });
+
+    chart.textContent = '';
+    chart.appendChild(chartFrag);
+    tbody.textContent = '';
+    tbody.appendChild(tableFrag);
+  }
+
+  function render(report) {
+    document.getElementById('m-read').textContent = formatInt(report.total);
+    document.getElementById('m-skip').textContent = formatInt(report.skipped);
+    document.getElementById('m-below').textContent = formatInt(report.below);
+    document.getElementById('m-above').textContent = formatInt(report.above);
+    document.getElementById('m-valid').textContent = formatInt(report.validCount);
+    document.getElementById('method').hidden = false;
+
+    document.getElementById('status').textContent =
+      'Loaded ' + formatInt(report.total) + ' sales from ' + DATA_PATH +
+      ' and computed both answers below.';
+
+    renderQ1(report);
+    renderQ2(report);
+
+    document.getElementById('q1-section').hidden = false;
+    document.getElementById('q2-section').hidden = false;
   }
 
   function fail(message) {
@@ -196,19 +341,21 @@
         return response.text();
       })
       .then(function (text) {
-        render(computeCityStats(text, PRICE_RULE));
+        render(computeReport(text, PRICE_LOW, PRICE_HIGH));
       })
       .catch(function (error) {
-        fail('The page could not compute its figures: ' + error.message + '.');
+        fail('The page could not compute its answers: ' + error.message + '.');
       });
   }
 
   var api = {
     parseCsv: parseCsv,
-    computeCityStats: computeCityStats,
+    computeReport: computeReport,
     formatMoney: formatMoney,
     formatInt: formatInt,
-    PRICE_RULE: PRICE_RULE
+    formatPct: formatPct,
+    PRICE_LOW: PRICE_LOW,
+    PRICE_HIGH: PRICE_HIGH
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

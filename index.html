@@ -3,18 +3,20 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>What homes sold for in each city</title>
+  <title>College-town home sales: two questions</title>
   <link rel="icon" href="data:,">
   <style>
     :root {
       color-scheme: light;
-      --ink: #1c2b2a;
-      --muted: #5b6b6a;
+      --ink: #1b2a29;
+      --muted: #5a6a69;
       --line: #dfe6e5;
-      --bar: #2a6f68;
-      --bar-track: #eef2f1;
-      --rule-bg: #fdf8ec;
-      --rule-bar: #d9a441;
+      --panel: #f7f9f9;
+      --bar: #275f74;
+      --bar-2: #8fb0bc;
+      --mean-bar: #b5762a;
+      --accent: #b07d18;
+      --accent-bg: #fdf7e9;
       --bg: #ffffff;
     }
     * { box-sizing: border-box; }
@@ -23,80 +25,143 @@
       background: var(--bg);
       color: var(--ink);
       font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-      line-height: 1.55;
+      line-height: 1.6;
     }
-    main { max-width: 60rem; margin: 0 auto; padding: 3rem 1.25rem 4rem; }
-    h1 { font-size: clamp(1.55rem, 3.4vw, 2.15rem); line-height: 1.2; margin: 0 0 1.25rem; letter-spacing: -0.01em; }
-    h2 { font-size: 1rem; margin: 0 0 1rem; }
+    main { max-width: 62rem; margin: 0 auto; padding: 3rem 1.25rem 4rem; }
+    h1 { font-size: clamp(1.6rem, 3.4vw, 2.3rem); line-height: 1.2; margin: 0 0 1rem; letter-spacing: -0.015em; }
+    h2 { font-size: 1.3rem; line-height: 1.3; margin: 0 0 0.35rem; letter-spacing: -0.01em; }
+    h3 { font-size: 1rem; margin: 2rem 0 0.75rem; }
+    p { margin: 0 0 0.9rem; }
+    .lede { color: var(--muted); max-width: 48rem; }
 
-    .stats { display: flex; flex-wrap: wrap; gap: 2.5rem; margin: 0 0 1.25rem; }
-    .stat { color: var(--muted); font-size: 0.95rem; }
-    .stat b { color: var(--ink); font-size: 1.55rem; font-variant-numeric: tabular-nums; margin-right: 0.3rem; }
+    .status { font-size: 0.9rem; color: var(--muted); border-top: 1px solid var(--line); padding-top: 0.9rem; margin: 1.5rem 0 2.5rem; }
+    .status code { font-size: 0.85em; }
 
-    .rule { border-left: 3px solid var(--rule-bar); background: var(--rule-bg); padding: 0.75rem 1rem; margin: 0 0 1.5rem; font-size: 0.95rem; }
-    .status { color: var(--muted); font-size: 0.9rem; margin: 0 0 1rem; }
+    .method { background: var(--panel); border-left: 3px solid var(--bar); padding: 0.85rem 1rem; margin: 0 0 2.5rem; font-size: 0.92rem; }
+    .method dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 0.75rem 1.5rem; margin: 0.6rem 0 0; }
+    .method dt { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+    .method dd { margin: 0.1rem 0 0; font-size: 1.15rem; font-variant-numeric: tabular-nums; }
 
-    .chart { margin: 0 0 2.5rem; }
-    .bars { display: grid; gap: 0.5rem; }
-    .bar-row { display: grid; grid-template-columns: minmax(8rem, 13rem) 1fr minmax(6rem, auto); gap: 1rem; align-items: center; }
-    .bar-label { text-align: right; font-size: 0.9rem; line-height: 1.3; }
-    .bar-track { background: var(--bar-track); border-radius: 0.25rem; height: 1.05rem; overflow: hidden; }
-    .bar-fill { height: 100%; background: var(--bar); border-radius: 0.25rem; }
-    .bar-value { font-variant-numeric: tabular-nums; font-size: 0.9rem; text-align: right; white-space: nowrap; }
+    section { margin: 0 0 3.5rem; }
+    .rule { font-size: 0.85rem; color: var(--muted); margin: 0 0 1rem; }
+    .answer { font-size: 1.03rem; border-left: 3px solid var(--accent); background: var(--accent-bg); padding: 0.85rem 1rem; margin: 0 0 1.5rem; }
+    .answer strong { font-weight: 650; }
 
-    .table-wrap { overflow-x: auto; }
-    table { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
-    caption { text-align: left; font-size: 1rem; font-weight: 650; padding: 0 0 0.75rem; }
-    th, td { text-align: left; padding: 0.5rem 0.75rem; border-bottom: 1px solid var(--line); }
-    th { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); font-weight: 600; }
+    .bars { display: grid; gap: 0.45rem; margin: 0 0 0.5rem; }
+    .bar-row { display: grid; grid-template-columns: minmax(8.5rem, 12rem) 1fr minmax(6rem, auto); gap: 0.9rem; align-items: center; }
+    .bar-label { text-align: right; font-size: 0.86rem; line-height: 1.25; }
+    .bar-track { background: var(--panel); border-radius: 0.25rem; height: 1rem; overflow: hidden; position: relative; }
+    .bar-fill { height: 100%; border-radius: 0.25rem; background: var(--bar); }
+    .bar-value { font-variant-numeric: tabular-nums; font-size: 0.86rem; text-align: right; white-space: nowrap; }
+    .bar-row.is-top .bar-label { font-weight: 700; }
+    .bar-row.is-top .fill-single { background: var(--accent); }
+    .fill-mean { background: var(--mean-bar); }
+    .fill-median { background: var(--bar); }
+
+    .chart-legend { display: flex; gap: 1.5rem; font-size: 0.82rem; color: var(--muted); margin: 0 0 0.9rem; }
+    .chart-legend span { display: inline-flex; align-items: center; gap: 0.4rem; }
+    .swatch { width: 0.85rem; height: 0.85rem; border-radius: 0.2rem; display: inline-block; }
+    .swatch.mean { background: var(--mean-bar); }
+    .swatch.median { background: var(--bar); }
+    .pair { display: grid; gap: 0.2rem; }
+    .pair .bar-track { height: 0.55rem; }
+
+    .table-wrap { overflow-x: auto; margin-top: 1.5rem; }
+    table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
+    caption { text-align: left; font-size: 0.92rem; font-weight: 650; padding: 0 0 0.6rem; }
+    th, td { text-align: left; padding: 0.45rem 0.7rem; border-bottom: 1px solid var(--line); }
+    th { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 600; }
     td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
-    tbody tr:last-child td { border-bottom: 1px solid var(--line); }
+    tr.is-top td { background: var(--accent-bg); font-weight: 600; }
 
-    footer { margin-top: 3rem; font-size: 0.8rem; color: var(--muted); }
-    footer p { margin: 0.25rem 0; }
+    footer { margin-top: 3rem; padding-top: 1.25rem; border-top: 1px solid var(--line); font-size: 0.8rem; color: var(--muted); }
+    footer p { margin: 0.3rem 0; }
     .error { border-left: 3px solid #b4322b; background: #fdf1f0; padding: 0.75rem 1rem; margin: 0 0 1.5rem; }
 
-    @media (max-width: 36rem) {
-      .bar-row { grid-template-columns: 1fr minmax(5.5rem, auto); gap: 0.25rem 0.75rem; }
+    @media (max-width: 40rem) {
+      .bar-row { grid-template-columns: 1fr minmax(5.5rem, auto); gap: 0.2rem 0.7rem; }
       .bar-label { grid-column: 1 / -1; text-align: left; }
-      .stats { gap: 1.75rem; }
+      .bar-row .pair, .bar-row .bar-track:not(.in-pair) { grid-column: 1; }
     }
   </style>
 </head>
 <body>
   <main>
-    <h1>What homes sold for in each city</h1>
-
-    <p class="stats" id="stats" aria-live="polite">
-      <span class="stat"><b id="stat-cities">&mdash;</b>cities</span>
-      <span class="stat"><b id="stat-sales">&mdash;</b>qualifying sales</span>
+    <h1>College-town home sales: two questions</h1>
+    <p class="lede">
+      This report answers two questions about the college-town home sales dataset. Every number on
+      this page is computed in your browser from <code>data/college_town_home_sales.csv</code> when the
+      page loads. Cities are named by city and state, such as "Champaign, IL".
     </p>
 
-    <p class="rule">
-      <strong>Price rule:</strong> Sales under $10,000 are excluded. The median for each city is
-      calculated from the remaining sale prices.
-    </p>
-
-    <p class="status" id="status">Computing the medians from the dataset&hellip;</p>
+    <p class="status" id="status">Loading the dataset&hellip;</p>
     <div id="error" class="error" role="alert" hidden></div>
 
-    <section class="chart" aria-labelledby="chart-title">
-      <h2 id="chart-title">Median sale price by city, highest to lowest</h2>
-      <div class="bars" id="chart"></div>
+    <div class="method" id="method" hidden>
+      <div><strong>How the numbers are counted</strong></div>
+      <dl>
+        <div><dt>Rows read</dt><dd id="m-read">&mdash;</dd></div>
+        <div><dt>Rows skipped</dt><dd id="m-skip">&mdash;</dd></div>
+        <div><dt>Below $10,000</dt><dd id="m-below">&mdash;</dd></div>
+        <div><dt>Above $5,000,000</dt><dd id="m-above">&mdash;</dd></div>
+        <div><dt>Valid for Q1</dt><dd id="m-valid">&mdash;</dd></div>
+      </dl>
+      <p style="margin:0.75rem 0 0;font-size:0.86rem;color:var(--muted)">
+        A valid price is a <code>sale_price</code> from $10,000 to $5,000,000, inclusive. Q1 uses valid
+        prices only; Q2 uses every row, with no price rule.
+      </p>
+    </div>
+
+    <section id="q1-section" hidden>
+      <h2>Q1. Which city has the highest median sale price?</h2>
+      <p class="rule">Valid sale prices only: $10,000 to $5,000,000, inclusive.</p>
+      <p class="answer" id="q1-answer">&mdash;</p>
+
+      <h3>Median sale price by city</h3>
+      <div class="bars" id="q1-chart"></div>
+
+      <div class="table-wrap">
+        <table>
+          <caption>Median sale price of every city, valid prices only</caption>
+          <thead>
+            <tr>
+              <th scope="col">City</th>
+              <th scope="col" class="num">Sales with valid prices</th>
+              <th scope="col" class="num">Median sale price</th>
+            </tr>
+          </thead>
+          <tbody id="q1-table"></tbody>
+        </table>
+      </div>
     </section>
 
-    <section class="table-wrap">
-      <table>
-        <caption>Median sale price by city</caption>
-        <thead>
-          <tr>
-            <th scope="col">City</th>
-            <th scope="col" class="num">Qualifying sales</th>
-            <th scope="col" class="num">Median sale price</th>
-          </tr>
-        </thead>
-        <tbody id="table-body"></tbody>
-      </table>
+    <section id="q2-section" hidden>
+      <h2>Q2. Which city's mean sale price is furthest above its median, as a percent of the median?</h2>
+      <p class="rule">All rows are used: no price rule.</p>
+      <p class="answer" id="q2-answer">&mdash;</p>
+
+      <h3>Mean and median sale price by city</h3>
+      <div class="chart-legend">
+        <span><i class="swatch mean"></i> Mean</span>
+        <span><i class="swatch median"></i> Median</span>
+      </div>
+      <div class="bars" id="q2-chart"></div>
+
+      <div class="table-wrap">
+        <table>
+          <caption>Mean and median of every city, all rows</caption>
+          <thead>
+            <tr>
+              <th scope="col">City</th>
+              <th scope="col" class="num">Sales</th>
+              <th scope="col" class="num">Mean sale price</th>
+              <th scope="col" class="num">Median sale price</th>
+              <th scope="col" class="num">Mean above median</th>
+            </tr>
+          </thead>
+          <tbody id="q2-table"></tbody>
+        </table>
+      </div>
     </section>
 
     <footer>
@@ -106,8 +171,8 @@
         Data collected March 2026.
       </p>
       <p>
-        Every figure on this page is computed in your browser from
-        <code>data/college_town_home_sales.csv</code>. Nothing is precomputed or estimated.
+        Nothing on this page is hard-coded. The page reads
+        <code>data/college_town_home_sales.csv</code> and fills every figure from it.
       </p>
     </footer>
   </main>
