@@ -92,6 +92,8 @@
 
     section { margin: 0 0 3.5rem; scroll-margin-top: 1rem; }
     .rule { font-size: 0.85rem; color: var(--muted); margin: 0 0 0.9rem; }
+    .prose { max-width: 47rem; }
+    #insights h3 { font-size: 1.08rem; margin: 2.25rem 0 0.75rem; }
     .answer { font-size: 1.02rem; border-left: 3px solid var(--accent); background: var(--accent-bg); padding: 0.8rem 1rem; margin: 0 0 1.25rem; }
     .answer:empty { display: none; }
 
@@ -351,6 +353,70 @@
       </div>
       <p class="answer" id="q10-answer">&mdash;</p>
       <div class="viz" id="q10-viz"></div>
+    </section>
+
+    <section id="insights">
+      <h2>Insights</h2>
+
+      <h3>P1. Data quality</h3>
+      <div class="prose">
+        <p>
+          I picked the third problem from the data description sheet, that some prices are impossible:
+          40 sales are under $10,000, one of them at $0, and 31 are above $5,000,000, up to $81,510,000.
+        </p>
+        <p>
+          I handled it with one rule wherever a question depends on price: a valid price is a
+          <code>sale_price</code> from $10,000 to $5,000,000, inclusive. That keeps 35,371 of the 35,442
+          rows. I did not apply it to Q2 or Q9, which the assignment says to answer with all rows, and
+          that contrast is what makes the effect visible.
+        </p>
+        <p>
+          The rule changes averages far more than medians, and it changes the ranking. Athens, GA loses
+          four sales above $5,000,000 and five under $10,000: its mean falls from $491,377 to $455,639, a
+          drop of $35,738, while its median does not move from $370,000. Charlottesville, VA loses fifteen
+          sales above $5,000,000; its mean falls by $36,106 and its median by $2,000, to $613,000.
+        </p>
+        <p>
+          The ranking moves too. Athens drops from 9th to 11th, Madison, WI rises to 9th, and State
+          College, PA rises to 10th. State College is the case I did not expect: its mean goes slightly
+          up, from $473,504 to $474,550, because the three rows it loses were cheap sales under $10,000.
+        </p>
+        <p>
+          Davis, CA loses nothing at all, so it stays first under both rules, and the slope chart in Q3
+          shows the three cities crossing.
+        </p>
+      </div>
+      <div class="viz" id="p1-viz"></div>
+
+      <h3>P2. Working with a coding agent</h3>
+      <div class="prose">
+        <p>
+          The work moved. In a notebook I would write the pandas myself and watch every intermediate
+          frame. Here I wrote the instruction and the rule, the agent read <code>AGENTS.md</code> and the
+          data description sheet, wrote the page and opened a pull request, and my job became specifying
+          and checking rather than typing.
+        </p>
+        <p>
+          Building went much faster. One prompt produced all ten sections, seven chart types and four
+          sets of controls, and the parts I would have hand-assembled - a slope chart, a box plot, live
+          controls - came out close to done. Checking did not go faster. Because the rule is that every
+          number is computed in the browser, a plausible-looking page proves nothing, so I ran the
+          shipped <code>site.js</code> under Node against the CSV and compared all 18 medians and both
+          rankings with a separate pandas calculation.
+        </p>
+        <p>
+          The agent also made mistakes a notebook would not have hidden. Its first Q5 box plot drew
+          whiskers to the maximum, and one 661-day sale squashed every box into a sliver; I caught that
+          by looking at the rendered chart, not the code. Later a highlight quietly disappeared on Q1 and
+          Q6 because it compared fields missing from the row object it was handed, while Q7 and Q8 used
+          the row index and kept working.
+        </p>
+        <p>
+          Which I prefer depends on the phase. For building and iterating on the site, and for the
+          reviewable trail of pull requests, the agent is clearly better. For the first pass at a new
+          dataset, where I need to see intermediate output, I still prefer pandas in a notebook.
+        </p>
+      </div>
     </section>
 
     <footer>

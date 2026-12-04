@@ -83,6 +83,10 @@
   function formatPct(v, digits) { return (v >= 0 ? '+' : '') + v.toFixed(digits == null ? 2 : digits) + '%'; }
   function formatDays(v) { return v.toFixed(1) + ' d'; }
   function formatMiles(v) { return v.toFixed(1) + ' mi'; }
+  function signedMoney(v) {
+    if (Math.abs(v) < 0.5) return 'no change';
+    return (v > 0 ? '+' : '-') + '$' + Math.round(Math.abs(v)).toLocaleString('en-US');
+  }
 
   /* ---------------- dataset ---------------- */
 
@@ -375,6 +379,28 @@
       median: miles.length ? medianSorted(miles) : NaN,
       values: miles
     };
+  }
+
+  /* ---------------- Insights: the price rule, before and after ---------------- */
+
+  function insight(data) {
+    var all = q2(data), both = q3(data), valid = q1(data);
+    var meanValid = new Map(), medianValid = new Map();
+    both.items.forEach(function (it) { meanValid.set(it.place, it.meanValid); });
+    valid.items.forEach(function (it) { medianValid.set(it.place, it.median); });
+
+    var items = all.items.map(function (it) {
+      var mv = meanValid.has(it.place) ? meanValid.get(it.place) : it.mean;
+      var mdv = medianValid.has(it.place) ? medianValid.get(it.place) : it.median;
+      return {
+        place: it.place,
+        meanAll: it.mean, meanValid: mv,
+        medianAll: it.median, medianValid: mdv,
+        delta: mv - it.mean
+      };
+    });
+    items.sort(function (a, b) { return a.delta - b.delta || (a.place < b.place ? -1 : 1); });
+    return { items: items };
   }
 
   /* ---------------- DOM helpers ---------------- */
@@ -714,6 +740,51 @@
     host.appendChild(el('p', 'caption', 'Bins are 0.5 miles wide. The dashed line marks the median.'));
   }
 
+  /* ---------------- chart: dumbbell of the mean, all rows against valid prices (Insights) ---------------- */
+
+  function renderMeanShift(host, items) {
+    var W = 920, rowH = 26, top = 34, left = 150, right = 118;
+    var H = top + items.length * rowH + 16;
+    var maxV = 0;
+    items.forEach(function (it) { maxV = Math.max(maxV, it.meanAll, it.meanValid); });
+    if (!maxV) maxV = 1;
+    var x0 = left, x1 = W - right;
+    function X(v) { return x0 + (v / maxV) * (x1 - x0); }
+
+    var lg = el('div', 'legend');
+    var s1 = el('span'); s1.appendChild(el('i', 'swatch mean')); s1.appendChild(document.createTextNode('Mean, all rows'));
+    var s2 = el('span'); s2.appendChild(el('i', 'swatch median')); s2.appendChild(document.createTextNode('Mean, valid prices only'));
+    lg.appendChild(s1); lg.appendChild(s2);
+    host.appendChild(lg);
+
+    var svg = svgEl('svg', { viewBox: '0 0 ' + W + ' ' + H, class: 'chart', role: 'img',
+      'aria-label': 'Dumbbell chart of mean sale price by city, all rows against valid prices only' });
+
+    [0, 0.25, 0.5, 0.75, 1].forEach(function (f) {
+      var v = maxV * f, x = X(v);
+      svg.appendChild(svgEl('line', { x1: x, y1: top - 10, x2: x, y2: H - 16, class: 'grid' }));
+      svg.appendChild(svgEl('text', { x: x, y: top - 14, class: 'tick', 'text-anchor': 'middle' }, formatMoney(v)));
+    });
+
+    items.forEach(function (it, i) {
+      var y = top + i * rowH + rowH / 2;
+      var moved = Math.abs(it.delta) >= 0.5;
+      svg.appendChild(svgEl('text', {
+        x: left - 10, y: y + 4, class: 'lbl', 'text-anchor': 'end',
+        'font-weight': moved ? 650 : null
+      }, it.place));
+      svg.appendChild(svgEl('line', { x1: X(it.meanValid), y1: y, x2: X(it.meanAll), y2: y, class: 'conn' }));
+      svg.appendChild(svgEl('circle', { cx: X(it.meanValid), cy: y, r: 3.4, class: 'dot' }));
+      svg.appendChild(svgEl('circle', { cx: X(it.meanAll), cy: y, r: 3.4, class: 'dot2' }));
+      svg.appendChild(svgEl('text', {
+        x: W - right + 14, y: y + 4, class: 'val',
+        'font-weight': moved ? 650 : null
+      }, signedMoney(it.delta)));
+    });
+
+    host.appendChild(svg);
+  }
+
   /* ---------------- renderers ---------------- */
 
   var R = {};
@@ -1030,6 +1101,23 @@
     renderHistogram(host, res);
   };
 
+  R.insights = function (data) {
+    var res = insight(data);
+    var host = document.getElementById('p1-viz');
+    clear(host);
+    caption(host, 'Dumbbell chart', 'mean sale price by city, all rows against valid prices only, biggest change first');
+    renderMeanShift(host, res.items);
+    table(host, 'Mean and median sale price, before and after the price rule',
+      [{ label: 'City' }, { label: 'Mean, all rows', num: true }, { label: 'Mean, valid prices', num: true },
+       { label: 'Change in mean', num: true }, { label: 'Median, all rows', num: true },
+       { label: 'Median, valid prices', num: true }],
+      res.items.map(function (it) {
+        return [it.place, formatMoney(it.meanAll), formatMoney(it.meanValid), signedMoney(it.delta),
+          formatMoney(it.medianAll), formatMoney(it.medianValid)];
+      }),
+      { isTop: function () { return false; } });
+  };
+
   /* ---------------- theme toggle ---------------- */
 
   function setupThemeToggle() {
@@ -1109,6 +1197,7 @@
     R.q1(data); R.q2(data); R.q3(data); R.q4(data); R.q5(data); R.q6(data);
     wireControls();
     R.q7(data); R.q8(data); R.q9(data); R.q10(data);
+    R.insights(data);
   }
 
   function fail(message) {
@@ -1136,6 +1225,7 @@
   var api = {
     loadDataset: loadDataset, isValid: isValid,
     q1: q1, q2: q2, q3: q3, q4: q4, q5: q5, q6: q6, q7: q7, q8: q8, q9: q9, q10: q10,
+    insight: insight,
     PRICE_LOW: PRICE_LOW, PRICE_HIGH: PRICE_HIGH,
     quantileSorted: quantileSorted, medianSorted: medianSorted
   };
