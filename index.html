@@ -18,7 +18,7 @@
       document.documentElement.setAttribute('data-theme', choice);
     })();
   </script>
-  <title>College-town home sales: two questions</title>
+  <title>College-town home sales: ten questions</title>
   <link rel="icon" href="data:,">
   <style>
     :root {
@@ -28,10 +28,10 @@
       --line: #dfe6e5;
       --panel: #f7f9f9;
       --bar: #275f74;
-      --bar-2: #8fb0bc;
       --mean-bar: #b5762a;
       --accent: #b07d18;
       --accent-bg: #fdf7e9;
+      --grid: #e8eeed;
       --bg: #ffffff;
     }
 
@@ -46,8 +46,10 @@
       --mean-bar: #e3aa63;
       --accent: #d9a441;
       --accent-bg: #221b10;
+      --grid: #1d2a27;
       --bg: #0f1716;
     }
+
     * { box-sizing: border-box; }
     body {
       margin: 0;
@@ -56,10 +58,13 @@
       font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
       line-height: 1.6;
     }
-    main { max-width: 62rem; margin: 0 auto; padding: 3rem 1.25rem 4rem; }
+    main { max-width: 66rem; margin: 0 auto; padding: 3rem 1.25rem 4rem; }
     h1 { font-size: clamp(1.6rem, 3.4vw, 2.3rem); line-height: 1.2; margin: 0 0 1rem; letter-spacing: -0.015em; }
-    h2 { font-size: 1.3rem; line-height: 1.3; margin: 0 0 0.35rem; letter-spacing: -0.01em; }
-    h3 { font-size: 1rem; margin: 2rem 0 0.75rem; }
+    h2 { font-size: 1.24rem; line-height: 1.3; margin: 0 0 0.35rem; letter-spacing: -0.01em; }
+    p { margin: 0 0 0.9rem; }
+    code { font-size: 0.9em; }
+    .lede { color: var(--muted); max-width: 50rem; }
+
     .topbar { display: flex; justify-content: flex-end; margin: 0 0 1rem; }
     .theme-toggle {
       font: inherit;
@@ -74,23 +79,45 @@
     }
     .theme-toggle:hover { border-color: var(--muted); }
     .theme-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-    p { margin: 0 0 0.9rem; }
-    .lede { color: var(--muted); max-width: 48rem; }
 
-    .status { font-size: 0.9rem; color: var(--muted); border-top: 1px solid var(--line); padding-top: 0.9rem; margin: 1.5rem 0 2.5rem; }
-    .status code { font-size: 0.85em; }
+    .status { font-size: 0.9rem; color: var(--muted); border-top: 1px solid var(--line); padding-top: 0.9rem; margin: 1.5rem 0 1.75rem; }
 
-    .method { background: var(--panel); border-left: 3px solid var(--bar); padding: 0.85rem 1rem; margin: 0 0 2.5rem; font-size: 0.92rem; }
+    .method { background: var(--panel); border-left: 3px solid var(--bar); padding: 0.85rem 1rem; margin: 0 0 1rem; font-size: 0.92rem; }
     .method dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 0.75rem 1.5rem; margin: 0.6rem 0 0; }
     .method dt { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
     .method dd { margin: 0.1rem 0 0; font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+    .rulebox { font-size: 0.86rem; color: var(--muted); background: var(--panel); padding: 0.75rem 1rem; margin: 0 0 3rem; }
+    .rulebox ul { margin: 0.4rem 0 0; padding-left: 1.1rem; }
+    .rulebox li { margin: 0.15rem 0; }
 
-    section { margin: 0 0 3.5rem; }
-    .rule { font-size: 0.85rem; color: var(--muted); margin: 0 0 1rem; }
-    .answer { font-size: 1.03rem; border-left: 3px solid var(--accent); background: var(--accent-bg); padding: 0.85rem 1rem; margin: 0 0 1.5rem; }
-    .answer strong { font-weight: 650; }
+    section { margin: 0 0 3.5rem; scroll-margin-top: 1rem; }
+    .rule { font-size: 0.85rem; color: var(--muted); margin: 0 0 0.9rem; }
+    .answer { font-size: 1.02rem; border-left: 3px solid var(--accent); background: var(--accent-bg); padding: 0.8rem 1rem; margin: 0 0 1.25rem; }
+    .answer:empty { display: none; }
 
-    .bars { display: grid; gap: 0.45rem; margin: 0 0 0.5rem; }
+    .controls { display: flex; flex-wrap: wrap; gap: 1rem 1.5rem; margin: 0 0 1.25rem; }
+    .controls label { display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.8rem; color: var(--muted); }
+    .controls label > span { text-transform: uppercase; letter-spacing: 0.05em; font-size: 0.72rem; }
+    .controls select,
+    .controls input[type="number"] {
+      font: inherit;
+      font-size: 0.92rem;
+      padding: 0.4rem 0.55rem;
+      min-width: 11rem;
+      border: 1px solid var(--line);
+      border-radius: 0.4rem;
+      background: var(--bg);
+      color: var(--ink);
+    }
+    .controls select:focus-visible,
+    .controls input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+    .viz { margin: 0 0 0.5rem; }
+    .caption { font-size: 0.78rem; color: var(--muted); margin: 0 0 0.85rem; text-transform: uppercase; letter-spacing: 0.05em; }
+    .caption b { font-weight: 650; }
+
+    /* horizontal bar rows (HTML) */
+    .bars { display: grid; gap: 0.42rem; }
     .bar-row { display: grid; grid-template-columns: minmax(8.5rem, 12rem) 1fr minmax(6rem, auto); gap: 0.9rem; align-items: center; }
     .bar-label { text-align: right; font-size: 0.86rem; line-height: 1.25; }
     .bar-track { background: var(--panel); border-radius: 0.25rem; height: 1rem; overflow: hidden; position: relative; }
@@ -98,33 +125,54 @@
     .bar-value { font-variant-numeric: tabular-nums; font-size: 0.86rem; text-align: right; white-space: nowrap; }
     .bar-row.is-top .bar-label { font-weight: 700; }
     .bar-row.is-top .fill-single { background: var(--accent); }
-    .fill-mean { background: var(--mean-bar); }
-    .fill-median { background: var(--bar); }
+    .bar-n { font-size: 0.78rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 
-    .chart-legend { display: flex; gap: 1.5rem; font-size: 0.82rem; color: var(--muted); margin: 0 0 0.9rem; }
-    .chart-legend span { display: inline-flex; align-items: center; gap: 0.4rem; }
-    .swatch { width: 0.85rem; height: 0.85rem; border-radius: 0.2rem; display: inline-block; }
-    .swatch.mean { background: var(--mean-bar); }
+    /* diverging bars (Q4) */
+    .div-row { display: grid; grid-template-columns: minmax(9rem, 13rem) 1fr minmax(4.5rem, auto); gap: 0.8rem; align-items: center; }
+    .div-track { position: relative; height: 1rem; background: var(--panel); border-radius: 0.25rem; }
+    .div-mid { position: absolute; top: -2px; bottom: -2px; left: 50%; width: 1px; background: var(--line); }
+    .div-fill { position: absolute; top: 0; bottom: 0; border-radius: 0.2rem; }
+    .div-fill.up { background: var(--bar); }
+    .div-fill.down { background: var(--mean-bar); }
+
+    /* svg charts */
+    svg.chart { width: 100%; height: auto; display: block; overflow: visible; }
+    svg.chart text { font-family: inherit; fill: var(--ink); }
+    svg.chart .axis { stroke: var(--line); stroke-width: 1; }
+    svg.chart .grid { stroke: var(--grid); stroke-width: 1; }
+    svg.chart .tick { font-size: 10px; fill: var(--muted); }
+    svg.chart .lbl { font-size: 11px; }
+    svg.chart .val { font-size: 10px; fill: var(--muted); font-variant-numeric: tabular-nums; }
+    svg.chart .series { fill: none; stroke: var(--bar); stroke-width: 2; }
+    svg.chart .dot { fill: var(--bar); }
+    svg.chart .dot2 { fill: var(--mean-bar); }
+    svg.chart .conn { stroke: var(--muted); stroke-width: 1; opacity: 0.45; }
+
+    .legend { display: flex; gap: 1.4rem; font-size: 0.8rem; color: var(--muted); margin: 0 0 0.8rem; }
+    .legend span { display: inline-flex; align-items: center; gap: 0.4rem; }
+    .swatch { width: 0.8rem; height: 0.8rem; border-radius: 0.2rem; display: inline-block; }
     .swatch.median { background: var(--bar); }
-    .pair { display: grid; gap: 0.2rem; }
-    .pair .bar-track { height: 0.55rem; }
+    .swatch.mean { background: var(--mean-bar); }
 
-    .table-wrap { overflow-x: auto; margin-top: 1.5rem; }
-    table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
-    caption { text-align: left; font-size: 0.92rem; font-weight: 650; padding: 0 0 0.6rem; }
-    th, td { text-align: left; padding: 0.45rem 0.7rem; border-bottom: 1px solid var(--line); }
-    th { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 600; }
+    .table-wrap { overflow-x: auto; margin-top: 1.25rem; }
+    table { border-collapse: collapse; width: 100%; font-size: 0.88rem; }
+    caption { text-align: left; font-size: 0.85rem; font-weight: 650; padding: 0 0 0.55rem; }
+    th, td { text-align: left; padding: 0.42rem 0.65rem; border-bottom: 1px solid var(--line); }
+    th { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 600; }
     td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
     tr.is-top td { background: var(--accent-bg); font-weight: 600; }
 
-    footer { margin-top: 3rem; padding-top: 1.25rem; border-top: 1px solid var(--line); font-size: 0.8rem; color: var(--muted); }
-    footer p { margin: 0.3rem 0; }
+    .nodata { border-left: 3px solid var(--mean-bar); background: var(--panel); padding: 0.7rem 0.9rem; font-size: 0.9rem; }
     .error { border-left: 3px solid #b4322b; background: #fdf1f0; padding: 0.75rem 1rem; margin: 0 0 1.5rem; }
 
-    @media (max-width: 40rem) {
+    footer { margin-top: 3rem; padding-top: 1.25rem; border-top: 1px solid var(--line); font-size: 0.8rem; color: var(--muted); }
+    footer p { margin: 0.3rem 0; }
+
+    @media (max-width: 42rem) {
       .bar-row { grid-template-columns: 1fr minmax(5.5rem, auto); gap: 0.2rem 0.7rem; }
       .bar-label { grid-column: 1 / -1; text-align: left; }
-      .bar-row .pair, .bar-row .bar-track:not(.in-pair) { grid-column: 1; }
+      .div-row { grid-template-columns: 1fr minmax(4rem, auto); gap: 0.2rem 0.6rem; }
+      .div-row .bar-label { grid-column: 1 / -1; text-align: left; }
     }
   </style>
 </head>
@@ -134,81 +182,123 @@
       <button id="theme-toggle" class="theme-toggle" type="button" aria-pressed="false">Switch to dark mode</button>
     </div>
 
-    <h1>College-town home sales: two questions</h1>
+    <h1>College-town home sales: ten questions</h1>
     <p class="lede">
-      This report answers two questions about the college-town home sales dataset. Every number on
-      this page is computed in your browser from <code>data/college_town_home_sales.csv</code> when the
-      page loads. Cities are named by city and state, such as "Champaign, IL".
+      Ten questions about the college-town home sales dataset, each answered with exact numbers and a
+      chart. Every figure is computed in your browser from
+      <code>data/college_town_home_sales.csv</code> when the page loads. Cities are named by city and
+      state, such as "Champaign, IL"; campus areas are the dataset's <code>university</code> column.
     </p>
 
     <p class="status" id="status">Loading the dataset&hellip;</p>
     <div id="error" class="error" role="alert" hidden></div>
 
     <div class="method" id="method" hidden>
-      <div><strong>How the numbers are counted</strong></div>
+      <div><strong>What the page read</strong></div>
       <dl>
         <div><dt>Rows read</dt><dd id="m-read">&mdash;</dd></div>
         <div><dt>Rows skipped</dt><dd id="m-skip">&mdash;</dd></div>
         <div><dt>Below $10,000</dt><dd id="m-below">&mdash;</dd></div>
         <div><dt>Above $5,000,000</dt><dd id="m-above">&mdash;</dd></div>
-        <div><dt>Valid for Q1</dt><dd id="m-valid">&mdash;</dd></div>
+        <div><dt>Valid for price questions</dt><dd id="m-valid">&mdash;</dd></div>
       </dl>
-      <p style="margin:0.75rem 0 0;font-size:0.86rem;color:var(--muted)">
-        A valid price is a <code>sale_price</code> from $10,000 to $5,000,000, inclusive. Q1 uses valid
-        prices only; Q2 uses every row, with no price rule.
-      </p>
     </div>
 
-    <section id="q1-section" hidden>
+    <div class="rulebox" id="rules" hidden>
+      <strong>Rules used throughout this page</strong>
+      <ul>
+        <li>A <strong>valid price</strong> is a <code>sale_price</code> from $10,000 to $5,000,000, inclusive.</li>
+        <li>Q1, Q3 (second ranking), Q4, Q5, Q6, Q7, Q8 and Q10 use valid prices only. Q2 and Q9 use all rows, as their questions say.</li>
+        <li>One row is one completed sale. Cities are city and state together. Campus areas are the <code>university</code> column.</li>
+        <li>Range controls include both end values. In Q7, Q8 and Q10 a sale above $5,000,000 is never counted, even if a larger amount is typed.</li>
+        <li>Q1 to Q6 always use the full dataset and do not change. Q7 to Q10 recompute from the data whenever their settings change.</li>
+      </ul>
+    </div>
+
+    <section id="q1">
       <h2>Q1. Which city has the highest median sale price?</h2>
-      <p class="rule">Valid sale prices only: $10,000 to $5,000,000, inclusive.</p>
+      <p class="rule">Rows: valid prices only, $10,000 to $5,000,000 inclusive.</p>
       <p class="answer" id="q1-answer">&mdash;</p>
-
-      <h3>Median sale price by city</h3>
-      <div class="bars" id="q1-chart"></div>
-
-      <div class="table-wrap">
-        <table>
-          <caption>Median sale price of every city, valid prices only</caption>
-          <thead>
-            <tr>
-              <th scope="col">City</th>
-              <th scope="col" class="num">Sales with valid prices</th>
-              <th scope="col" class="num">Median sale price</th>
-            </tr>
-          </thead>
-          <tbody id="q1-table"></tbody>
-        </table>
-      </div>
+      <div class="viz" id="q1-viz"></div>
     </section>
 
-    <section id="q2-section" hidden>
+    <section id="q2">
       <h2>Q2. Which city's mean sale price is furthest above its median, as a percent of the median?</h2>
-      <p class="rule">All rows are used: no price rule.</p>
+      <p class="rule">Rows: all rows, no price rule. Gap = (mean minus median) divided by the median.</p>
       <p class="answer" id="q2-answer">&mdash;</p>
+      <div class="viz" id="q2-viz"></div>
+    </section>
 
-      <h3>Mean and median sale price by city</h3>
-      <div class="chart-legend">
-        <span><i class="swatch mean"></i> Mean</span>
-        <span><i class="swatch median"></i> Median</span>
-      </div>
-      <div class="bars" id="q2-chart"></div>
+    <section id="q3">
+      <h2>Q3. Rank the cities by mean sale price, with all rows and with valid prices only. Which cities change rank, and by how many positions?</h2>
+      <p class="rule">Rank 1 is the highest mean. All rows on the left, valid prices only on the right.</p>
+      <p class="answer" id="q3-answer">&mdash;</p>
+      <div class="viz" id="q3-viz"></div>
+    </section>
 
-      <div class="table-wrap">
-        <table>
-          <caption>Mean and median of every city, all rows</caption>
-          <thead>
-            <tr>
-              <th scope="col">City</th>
-              <th scope="col" class="num">Sales</th>
-              <th scope="col" class="num">Mean sale price</th>
-              <th scope="col" class="num">Median sale price</th>
-              <th scope="col" class="num">Mean above median</th>
-            </tr>
-          </thead>
-          <tbody id="q2-table"></tbody>
-        </table>
+    <section id="q4">
+      <h2>Q4. For each campus area, what was the percent change in median sale price from 2024 to 2025?</h2>
+      <p class="rule">Rows: valid prices only. Year comes from <code>sale_date</code>; campus area is <code>university</code>.</p>
+      <p class="answer" id="q4-answer">&mdash;</p>
+      <div class="viz" id="q4-viz"></div>
+    </section>
+
+    <section id="q5">
+      <h2>Q5. For each campus area, what is the median days on market?</h2>
+      <p class="rule">Rows: valid prices with both a <code>list_date</code> and a <code>contract_date</code>. Days on market is contract date minus list date.</p>
+      <p class="answer" id="q5-answer">&mdash;</p>
+      <div class="viz" id="q5-viz"></div>
+    </section>
+
+    <section id="q6">
+      <h2>Q6. For each campus area, what is the total annual property tax as a percent of the total sale price?</h2>
+      <p class="rule">Rows: valid prices, and <code>tax_annual_amount</code> above 0 and below 10% of the sale price. Percent = sum of tax divided by sum of sale price.</p>
+      <p class="answer" id="q6-answer">&mdash;</p>
+      <div class="viz" id="q6-viz"></div>
+    </section>
+
+    <section id="q7">
+      <h2>Q7. For a selected number of bedrooms, which city has the lowest median sale price?</h2>
+      <p class="rule">Rows: valid prices, with exactly the number of bedrooms you pick.</p>
+      <div class="controls">
+        <label for="q7-beds"><span>Bedrooms (exactly)</span><select id="q7-beds"></select></label>
       </div>
+      <p class="answer" id="q7-answer">&mdash;</p>
+      <div class="viz" id="q7-viz"></div>
+    </section>
+
+    <section id="q8">
+      <h2>Q8. For a selected price range, which city has the shortest median days on market?</h2>
+      <p class="rule">Rows: valid prices inside the range, with both dates present. Both end values are included. Values are clamped to $10,000 to $5,000,000.</p>
+      <div class="controls">
+        <label for="q8-min"><span>Lowest price ($)</span><input type="number" id="q8-min" value="200000" min="0" step="1000"></label>
+        <label for="q8-max"><span>Highest price ($)</span><input type="number" id="q8-max" value="600000" min="0" step="1000"></label>
+      </div>
+      <p class="answer" id="q8-answer">&mdash;</p>
+      <div class="viz" id="q8-viz"></div>
+    </section>
+
+    <section id="q9">
+      <h2>Q9. For a selected city and year, how many sales were recorded in each month?</h2>
+      <p class="rule">Rows: all rows with a <code>sale_date</code>. Month comes from the sale date.</p>
+      <div class="controls">
+        <label for="q9-city"><span>City</span><select id="q9-city"></select></label>
+        <label for="q9-year"><span>Year</span><select id="q9-year"></select></label>
+      </div>
+      <p class="answer" id="q9-answer">&mdash;</p>
+      <div class="viz" id="q9-viz"></div>
+    </section>
+
+    <section id="q10">
+      <h2>Q10. For a selected campus area, maximum budget and minimum bedrooms, what is the median distance to campus?</h2>
+      <p class="rule">Rows: valid prices at or below the budget, with at least the number of bedrooms you pick. The budget includes a sale at exactly that amount, and is clamped at $5,000,000.</p>
+      <div class="controls">
+        <label for="q10-uni"><span>Campus area</span><select id="q10-uni"></select></label>
+        <label for="q10-budget"><span>Maximum budget ($)</span><input type="number" id="q10-budget" value="400000" min="0" step="1000"></label>
+        <label for="q10-beds"><span>Minimum bedrooms</span><input type="number" id="q10-beds" value="3" min="0" step="1"></label>
+      </div>
+      <p class="answer" id="q10-answer">&mdash;</p>
+      <div class="viz" id="q10-viz"></div>
     </section>
 
     <footer>
