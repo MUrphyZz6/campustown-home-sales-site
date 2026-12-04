@@ -627,18 +627,19 @@
     host.appendChild(el('p', 'caption', 'Box: interquartile range. Line: median. Whiskers stop at the most extreme sale within 1.5 times the interquartile range, so the slowest few sales are not drawn.'));
   }
 
-  /* ---------------- chart: line (Q9) ---------------- */
+  /* ---------------- chart: columns (Q9) ---------------- */
 
-  function renderLine(host, res) {
-    var W = 920, H = 300, left = 54, right = 24, top = 26, bottom = 42;
+  function renderColumns(host, res) {
+    var W = 920, H = 330, left = 56, right = 20, top = 30, bottom = 60;
     var x0 = left, x1 = W - right, y0 = top, y1 = H - bottom;
     var maxV = Math.max.apply(null, res.months);
     if (!maxV) maxV = 1;
-    function X(i) { return x0 + (i / 11) * (x1 - x0); }
+    var slot = (x1 - x0) / 12;
+    var bw = slot * 0.62;
     function Y(v) { return y1 - (v / maxV) * (y1 - y0); }
 
     var svg = svgEl('svg', { viewBox: '0 0 ' + W + ' ' + H, class: 'chart', role: 'img',
-      'aria-label': 'Line chart of sales per month for ' + res.place + ' in ' + res.year });
+      'aria-label': 'Column chart of sales per month for ' + res.place + ' in ' + res.year });
 
     [0, 0.5, 1].forEach(function (f) {
       var v = maxV * f;
@@ -646,19 +647,25 @@
       svg.appendChild(svgEl('text', { x: x0 - 8, y: Y(v) + 4, class: 'tick', 'text-anchor': 'end' }, Math.round(v)));
     });
 
-    var pts = [];
-    for (var i = 0; i < 12; i++) pts.push(X(i) + ',' + Y(res.months[i]));
-    svg.appendChild(svgEl('polyline', { points: pts.join(' '), class: 'series' }));
-
     for (var m = 0; m < 12; m++) {
-      svg.appendChild(svgEl('circle', { cx: X(m), cy: Y(res.months[m]), r: 3.2, class: 'dot' }));
-      svg.appendChild(svgEl('text', { x: X(m), y: y1 + 18, class: 'tick', 'text-anchor': 'middle' }, MONTHS[m]));
-      if (m === res.peakMonth) {
-        svg.appendChild(svgEl('circle', { cx: X(m), cy: Y(res.months[m]), r: 6, fill: 'none', stroke: 'var(--accent)', 'stroke-width': 2 }));
-        svg.appendChild(svgEl('text', { x: X(m), y: Y(res.months[m]) - 12, class: 'lbl', 'text-anchor': 'middle' },
-          res.months[m] + ' in ' + MONTHS[m]));
-      }
+      var cx = x0 + slot * m + slot / 2;
+      var topY = Y(res.months[m]);
+      var peak = m === res.peakMonth;
+      svg.appendChild(svgEl('rect', {
+        x: cx - bw / 2, y: topY, width: bw, height: Math.max(0, y1 - topY),
+        fill: peak ? 'var(--accent)' : 'var(--bar)', opacity: peak ? 1 : 0.5, rx: 2
+      }));
+      svg.appendChild(svgEl('text', {
+        x: cx, y: topY - 7, class: 'val' + (peak ? ' peak' : ''), 'text-anchor': 'middle'
+      }, res.months[m]));
+      svg.appendChild(svgEl('text', {
+        x: cx, y: y1 + 18, class: 'tick' + (peak ? ' peak' : ''), 'text-anchor': 'middle'
+      }, MONTHS[m]));
     }
+
+    svg.appendChild(svgEl('line', { x1: x0, y1: y1, x2: x1, y2: y1, class: 'axis' }));
+    svg.appendChild(svgEl('text', { x: (x0 + x1) / 2, y: H - 10, class: 'tick', 'text-anchor': 'middle' },
+      'Month of sale, ' + res.year));
 
     host.appendChild(svg);
   }
@@ -986,12 +993,16 @@
       formatInt(Math.min.apply(null, res.months)) + '.'));
     ans.appendChild(s);
 
-    caption(host, 'Line chart', 'sales recorded in each month of ' + year);
-    renderLine(host, res);
-    table(host, 'Sales per month, ' + place + ' ' + year,
+    caption(host, 'Column chart', 'sales recorded each month in ' + place + ', ' + year + ', busiest month highlighted');
+    renderColumns(host, res);
+
+    var details = el('details', 'table-details');
+    details.appendChild(el('summary', null, 'View these numbers as a table'));
+    table(details, 'Sales per month, ' + place + ' ' + year,
       [{ label: 'Month' }, { label: 'Sales', num: true }],
       res.months.map(function (c, i) { return [MONTHS[i], formatInt(c)]; }),
       { isTop: function (i) { return i === res.peakMonth; } });
+    host.appendChild(details);
   };
 
   R.q10 = function (data) {
