@@ -141,6 +141,8 @@
     svg.chart .axis { stroke: var(--line); stroke-width: 1; }
     svg.chart .grid { stroke: var(--grid); stroke-width: 1; }
     svg.chart .tick { font-size: 10px; fill: var(--muted); }
+    svg.chart .tick.peak { fill: var(--accent); font-weight: 700; }
+    svg.chart .val.peak { fill: var(--accent); font-weight: 700; }
     svg.chart .lbl { font-size: 11px; }
     svg.chart .val { font-size: 10px; fill: var(--muted); font-variant-numeric: tabular-nums; }
     svg.chart .series { fill: none; stroke: var(--bar); stroke-width: 2; }
@@ -155,6 +157,19 @@
     .swatch.mean { background: var(--mean-bar); }
 
     .table-wrap { overflow-x: auto; margin-top: 1.25rem; }
+    details.table-details { margin-top: 1.25rem; }
+    details.table-details > summary {
+      cursor: pointer;
+      font-size: 0.85rem;
+      color: var(--muted);
+      list-style: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
+    details.table-details > summary::-webkit-details-marker { display: none; }
+    details.table-details > summary::before { content: '\25B8'; font-size: 0.7rem; }
+    details.table-details[open] > summary::before { content: '\25BE'; }
     table { border-collapse: collapse; width: 100%; font-size: 0.88rem; }
     caption { text-align: left; font-size: 0.85rem; font-weight: 650; padding: 0 0 0.55rem; }
     th, td { text-align: left; padding: 0.42rem 0.65rem; border-bottom: 1px solid var(--line); }
