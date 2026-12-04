@@ -483,6 +483,17 @@
     host.appendChild(el('div', 'nodata', message));
   }
 
+  /* Sort direction icon: two chevrons, the active one filled with the accent colour. */
+  function sortIcon(dir) {
+    var s = svgEl('svg', {
+      class: 'sort-icon', viewBox: '0 0 10 16', width: '10', height: '16',
+      'aria-hidden': 'true', focusable: 'false'
+    });
+    s.appendChild(svgEl('path', { d: 'M5 1.5L8.3 5.4H1.7z', class: dir === 'asc' ? 'on' : null }));
+    s.appendChild(svgEl('path', { d: 'M5 14.5L1.7 10.6h6.6z', class: dir === 'desc' ? 'on' : null }));
+    return s;
+  }
+
   /* Order rows for display only. The answer a question states never depends on this. */
   function sortItems(items, mode, keyFn, nameKey) {
     var copy = items.slice();
@@ -1458,14 +1469,26 @@
     t.appendChild(el('caption', null, 'Every city matching the filters, ' + formatInt(rows.length) + ' of them'));
     var thead = el('thead'), trh = el('tr');
     cols.forEach(function (c) {
-      var th = el('th', (c.num ? 'num ' : '') + 'sortable', c.label);
+      var th = el('th', (c.num ? 'num ' : '') + 'sortable');
       th.setAttribute('scope', 'col');
+      th.setAttribute('tabindex', '0');
       th.setAttribute('title', 'Sort by ' + c.label);
-      if (c.key === EXPLORE.sortKey) th.setAttribute('aria-sort', EXPLORE.sortDir === 'asc' ? 'ascending' : 'descending');
-      th.addEventListener('click', function () {
+      var active = c.key === EXPLORE.sortKey;
+      if (active) th.setAttribute('aria-sort', EXPLORE.sortDir === 'asc' ? 'ascending' : 'descending');
+
+      var inner = el('span', 'th-inner');
+      inner.appendChild(el('span', null, c.label));
+      inner.appendChild(sortIcon(active ? EXPLORE.sortDir : null));
+      th.appendChild(inner);
+
+      function activate() {
         if (EXPLORE.sortKey === c.key) EXPLORE.sortDir = EXPLORE.sortDir === 'asc' ? 'desc' : 'asc';
         else { EXPLORE.sortKey = c.key; EXPLORE.sortDir = c.num ? 'desc' : 'asc'; }
         renderExploreTable(res);
+      }
+      th.addEventListener('click', activate);
+      th.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); activate(); }
       });
       trh.appendChild(th);
     });
