@@ -18,3 +18,25 @@ Copy this outline for each entry:
 - **Agent produced:** A first real page in place of the placeholder. `index.html` now holds the layout, the styles and the footnotes; `site.js` fetches `data/college_town_home_sales.csv`, applies the $10,000 price rule, takes the median per city, and draws a horizontal bar chart above a table of the same 18 cities, ranked highest to lowest.
 - **Where it went wrong, and how I caught it:** The guide's step 2 says to keep "the table and the $10,000 rule" as they are, so the agent started to add a chart above a table that did not exist yet - this repository was still on the template placeholder page (`<h1>This site is under construction</h1>`). I checked `index.html` before accepting anything and had it build the missing table and price rule in the same pull request instead of adding a chart over an empty page.
 - **Checked or changed:** Ran the shipped `site.js` under Node against the full CSV and compared every figure with a separate pandas calculation: 35,442 rows, 40 sales under $10,000, 35,402 qualifying sales, 18 cities, and all 18 medians identical (Davis $889,000 down to Urbana $229,900). Then rendered the page in headless Chrome to confirm 18 bars and 18 table rows actually appear. One deliberate change from the guide's screenshots: the guide shows Pittsboro as `$876,985.5`, which its own text flags as a rounding bug; this page rounds to whole dollars, `$876,986`.
+
+## 2026-12-04: Report page answering two questions
+
+- **Asked:**
+
+  ```
+  Read AGENTS.md and docs/data_description_sheet.md first. You have my approval to go ahead without waiting for a plan review.
+
+  Turn index.html into a report page for the college-town home sales data. For now, answer only these two questions, each in its own section with a written answer and a chart:
+
+  Q1. Which city has the highest median sale price? Show the median sale price of every city.
+  Q2. Using all rows (no price rule), which city's mean sale price is furthest above its median, as a percent of the median? Show the mean and median of every city, and explain in one or two sentences what causes the largest gap.
+
+  Rules: a valid price is a sale_price from $10,000 to $5,000,000, inclusive, and Q1 uses valid prices only. City means city and state together, for example "Champaign, IL". Compute every number from data/college_town_home_sales.csv in the page.
+
+  When you are done, commit the changes and open a pull request into main.
+  ```
+
+- **Agent produced:** Rewrote `index.html` as a report page and extended `site.js`. The page reports what it read before answering: 35,442 rows read, 0 skipped, 40 sales below $10,000 and 31 above $5,000,000, leaving 35,371 valid for Q1. Q1 answers Davis, CA at $889,000 from 941 valid sales, with a bar chart and a table of all 18 cities. Q2 answers Athens, GA, whose mean of $491,377 sits 32.8% above its median of $370,000; that section has a paired mean/median bar chart, a table of all 18 cities, and a written explanation naming the four sales above $5,000,000 and the largest at $81,510,000.
+- **Where it went wrong, and how I caught it:** My first version drew the mean and the median in two shades of the same teal, so the pair of bars in Q2 was hard to tell apart. I caught it by rendering the page in a headless browser and looking at the result instead of trusting the code. I had the two series moved to clearly different colours, amber for the mean and teal for the median, and kept the legend.
+- **Checked or changed:** Ran the shipped `site.js` under Node against the full CSV and compared every figure with an independent pandas calculation: all 18 Q1 medians and all 18 Q2 mean, median and gap rows matched exactly, the row arithmetic 35,442 - 40 - 31 = 35,371 held, and the effect of the single largest sale on the Athens mean came to $28,802. Then dumped the rendered DOM from headless Chrome to confirm 18 chart rows and 18 table rows in each section, and that the amber mean bar is always at least as long as the teal median bar.
+
